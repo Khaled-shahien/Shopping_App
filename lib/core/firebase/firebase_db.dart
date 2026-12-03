@@ -23,7 +23,6 @@ class FirebaseDataBase {
       id: credential.user!.uid,
       name: name,
       email: email,
-      password: password,
       favList: [],
     );
 

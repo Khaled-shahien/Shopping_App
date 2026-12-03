@@ -56,20 +56,30 @@ applications and APIs.
 ## Quality status
 
 ```bash
-dart format --output=none --set-exit-if-changed lib
+dart format --output=none --set-exit-if-changed lib test
 flutter analyze --no-pub
+flutter test
 ```
 
-Static analysis passes. The repository does not currently contain automated
-tests, so its workflow validates formatting and analysis without claiming test
-coverage.
+Static analysis passes and 25 unit tests pass (Flutter 3.47.9, verified
+2026-12-03). They cover the product and user models, the product Cubit
+(loading, errors, category, search and price filters) and the user Cubit
+(sign-up, sign-in, favorites, sign-out) against an in-memory fake of the
+Firebase data layer, so they run without network access. CI runs all three
+commands on every pull request.
+
+User documents in Firestore store only `id`, `name`, `email` and `favList`;
+passwords are handled exclusively by Firebase Authentication.
 
 ## Roadmap
 
-- Add authentication and product Cubit tests
 - Add widget tests for loading, empty, and error states
 - Add Firebase emulator coverage
 - Replace demonstration order and payment screens with service-backed flows
+
+## License
+
+Released under the [MIT License](LICENSE).
 
 ## Maintainer
 
