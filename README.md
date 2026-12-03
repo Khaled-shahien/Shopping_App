@@ -9,18 +9,15 @@ profile flows. Firebase provides account and product data for the project.
 
 ## Screenshots
 
-<p align="center">
-  <img src="screenshot/Screenshot_1.png" width="23%" alt="Shopping App onboarding">
-  <img src="screenshot/Screenshot_2.png" width="23%" alt="Shopping App authentication">
-  <img src="screenshot/Screenshot_3.png" width="23%" alt="Shopping App home">
-  <img src="screenshot/Screenshot_4.png" width="23%" alt="Shopping App product details">
-</p>
+Captured from the running app on Android.
 
-<p align="center">
-  <img src="screenshot/Screenshot_5.png" width="23%" alt="Shopping App favorites">
-  <img src="screenshot/Screenshot_6.png" width="23%" alt="Shopping App order details">
-  <img src="screenshot/Screenshot_7.png" width="23%" alt="Shopping App profile">
-</p>
+| Onboarding | Authentication | Home | Product details |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/01-onboarding.png" width="200" alt="Shopping App onboarding"> | <img src="docs/screenshots/02-authentication.png" width="200" alt="Shopping App authentication"> | <img src="docs/screenshots/03-home.png" width="200" alt="Shopping App home"> | <img src="docs/screenshots/04-product-details.png" width="200" alt="Shopping App product details"> |
+
+| Favorites | Order details | Profile |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/05-favorites.png" width="200" alt="Shopping App favorites"> | <img src="docs/screenshots/06-order-details.png" width="200" alt="Shopping App order details"> | <img src="docs/screenshots/07-profile.png" width="200" alt="Shopping App profile"> |
 
 ## Features
 
