@@ -1,0 +1,6 @@
+# Generated platform runners are not part of the app source; keep GitHub language stats on Dart.
+/windows/** linguist-generated
+/linux/** linguist-generated
+/macos/** linguist-generated
+/ios/** linguist-generated
+/web/** linguist-generated
