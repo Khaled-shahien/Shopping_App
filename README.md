@@ -7,7 +7,7 @@ profile flows. Firebase provides account and product data for the project.
 > Portfolio project. Payment, delivery, and store-release flows are UI
 > demonstrations rather than production commerce services.
 
-## Interface
+## Screenshots
 
 <p align="center">
   <img src="screenshot/Screenshot_1.png" width="23%" alt="Shopping App onboarding">
@@ -22,7 +22,14 @@ profile flows. Firebase provides account and product data for the project.
   <img src="screenshot/Screenshot_7.png" width="23%" alt="Shopping App profile">
 </p>
 
-## Technical overview
+## Features
+
+- Onboarding and email authentication, with Google and Facebook sign-in packages
+- Product discovery with category, search, and price filters
+- Favorites stored on the user's account
+- Product details, order details, notifications, and profile screens
+
+## Tech stack
 
 - Flutter and responsive size utilities
 - BLoC and Cubit for authentication and product state
@@ -30,11 +37,30 @@ profile flows. Firebase provides account and product data for the project.
 - Google and Facebook sign-in packages
 - `go_router` navigation and reusable feature widgets
 
+## Architecture
+
 The code uses a pragmatic feature-first structure with shared routing, styling,
 Firebase access, and reusable widgets under `lib/core`. It does not claim
 uniform Clean Architecture layers across every feature.
 
-## Run locally
+```text
+lib/
+├── core/            color_manager, firebase, routes, style, utils, widget
+├── feature/
+│   ├── authentication/   cubit, models, login and sign-up screens
+│   ├── home_screen/      product cubit, model, widgets
+│   ├── favorite_screen/
+│   ├── show_product_details/
+│   ├── order_details/
+│   ├── notification_screen/
+│   ├── onboarding_screen/
+│   ├── profile_screen/
+│   ├── splash_screen/
+│   └── home/             bottom-navigation shell
+└── main.dart
+```
+
+## Getting started
 
 ```bash
 git clone https://github.com/Khaled-shahien/Shopping_App.git
@@ -53,7 +79,7 @@ Configure OAuth providers in Firebase and their platform consoles before using
 social sign-in. Firebase client API keys should be restricted to the intended
 applications and APIs.
 
-## Quality status
+## Testing
 
 ```bash
 dart format --output=none --set-exit-if-changed lib test
@@ -71,7 +97,9 @@ commands on every pull request.
 User documents in Firestore store only `id`, `name`, `email` and `favList`;
 passwords are handled exclusively by Firebase Authentication.
 
-## Roadmap
+## Project status
+
+Payment, delivery, and store-release flows are UI demonstrations. Planned work:
 
 - Add widget tests for loading, empty, and error states
 - Add Firebase emulator coverage
