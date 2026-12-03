@@ -36,13 +36,7 @@ class UserCubit extends Cubit<UserState> {
     emit(UserLoading());
     try {
       await _firebaseDataBase.updateFavList(user.id, favList);
-      final updatedUser = UserModel(
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        password: user.password,
-        favList: favList,
-      );
+      final updatedUser = user.copyWith(favList: favList);
       emit(UserSuccess(updatedUser));
     } catch (e) {
       emit(UserError(e.toString()));

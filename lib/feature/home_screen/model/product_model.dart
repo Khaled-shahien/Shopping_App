@@ -30,7 +30,8 @@ class ProductModel {
     return ProductModel(
       id: json['id'],
       name: json['name'],
-      price: json['price'],
+      // Firestore returns whole numbers as int, so accept any num.
+      price: (json['price'] as num).toDouble(),
       image: json['image'],
       description: json['description'],
       category: json['category'],
