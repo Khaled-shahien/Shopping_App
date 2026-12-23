@@ -16,7 +16,6 @@ class _CustomSliderImageState extends State<CustomSliderImage> {
   ];
 
   late PageController pageController;
-  int currentIndex = 1;
   Timer? autoScrollTimer;
 
   List<String> get loopedList {
@@ -27,13 +26,11 @@ class _CustomSliderImageState extends State<CustomSliderImage> {
   void initState() {
     super.initState();
 
-    pageController = PageController(
-      initialPage: currentIndex,
-      viewportFraction: 0.8,
-    );
+    pageController = PageController(initialPage: 1, viewportFraction: 0.8);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (var img in loopedList) {
+      if (!mounted) return;
+      for (final img in dataList) {
         precacheImage(AssetImage(img), context);
       }
     });
@@ -42,21 +39,33 @@ class _CustomSliderImageState extends State<CustomSliderImage> {
   }
 
   void startAutoScroll() {
-    autoScrollTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
-      if (!pageController.hasClients) return;
-
-      currentIndex++;
-      await pageController.animateToPage(
-        currentIndex,
+    autoScrollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || !pageController.hasClients) return;
+      if (MediaQuery.disableAnimationsOf(context)) return;
+      pageController.nextPage(
         duration: const Duration(milliseconds: 600),
         curve: Curves.easeInOut,
       );
-
-      if (currentIndex == loopedList.length - 1) {
-        currentIndex = 1;
-        pageController.jumpToPage(currentIndex);
-      }
     });
+  }
+
+  /// The list starts and ends with a copy of the opposite image. When a copy
+  /// comes to rest, jump to the original so scrolling can go on both ways.
+  bool _onScrollEnd(ScrollEndNotification notification) {
+    final page = pageController.page?.round();
+    final target = switch (page) {
+      0 => dataList.length,
+      final p? when p == dataList.length + 1 => 1,
+      _ => null,
+    };
+    if (target != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && pageController.hasClients) {
+          pageController.jumpToPage(target);
+        }
+      });
+    }
+    return false;
   }
 
   @override
@@ -77,18 +86,16 @@ class _CustomSliderImageState extends State<CustomSliderImage> {
     return SizedBox(
       width: sliderWidth,
       height: sliderHeight,
-      child: PageView.builder(
-        controller: pageController,
-        itemCount: loopedList.length,
-        physics: const ClampingScrollPhysics(),
-        onPageChanged: (index) {
-          setState(() {
-            currentIndex = index;
-          });
-        },
-        itemBuilder: (context, index) {
-          return carouselView(index, sliderWidth, sliderHeight);
-        },
+      child: NotificationListener<ScrollEndNotification>(
+        onNotification: _onScrollEnd,
+        child: PageView.builder(
+          controller: pageController,
+          itemCount: loopedList.length,
+          physics: const ClampingScrollPhysics(),
+          itemBuilder: (context, index) {
+            return carouselView(index, sliderWidth, sliderHeight);
+          },
+        ),
       ),
     );
   }

@@ -53,7 +53,9 @@ void main() {
 
     expect(states.first, isA<ProductLoading>());
     expect(states.last, isA<ProductError>());
-    expect((states.last as ProductError).error, contains('offline'));
+    final message = (states.last as ProductError).error;
+    expect(message, contains('Please try again'));
+    expect(message, isNot(contains('offline')), reason: 'raw error text');
   });
 
   group('after loading', () {
@@ -105,6 +107,41 @@ void main() {
         'Denim Jacket',
         'Running Sneakers',
       ]);
+    });
+  });
+
+  group('combined filters', () {
+    setUp(() => cubit.getProducts());
+
+    test('search keeps the selected category', () {
+      cubit.filterProductsByType('Clothes');
+      cubit.searchProducts('s');
+
+      expect(names(cubit.state), ['Casual T-Shirt']);
+
+      cubit.searchProducts('');
+      expect(names(cubit.state), ['Casual T-Shirt', 'Denim Jacket']);
+    });
+
+    test('a refresh keeps the active filters', () async {
+      cubit.filterProducts(category: 'Clothes', maxPrice: 30);
+      await cubit.getProducts();
+
+      expect(names(cubit.state), ['Casual T-Shirt']);
+    });
+
+    test('clearFilters restores the catalog', () {
+      cubit.filterProducts(category: 'Shoes', maxPrice: 1);
+      expect(cubit.hasFilters, isTrue);
+
+      cubit.clearFilters();
+
+      expect(cubit.hasFilters, isFalse);
+      expect(names(cubit.state), hasLength(4));
+    });
+
+    test('highestPrice follows the catalog', () {
+      expect(cubit.highestPrice, 199.99);
     });
   });
 

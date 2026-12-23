@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
-import 'package:shopping_app/core/color_manager/color_manager.dart';
 
 class CustomTextField extends StatefulWidget {
-  final String hintText;
-  final String? Function(String?)? validator;
-  final TextEditingController? controller;
+  final String label;
+  final FormFieldValidator<String> validator;
+  final TextEditingController controller;
   final bool isPassword;
   final TextInputType keyboardType;
   final IconData prefixIcon;
+  final Iterable<String> autofillHints;
+  final TextInputAction textInputAction;
+  final VoidCallback? onSubmitted;
 
   const CustomTextField({
     super.key,
-    required this.hintText,
+    required this.label,
     required this.validator,
     required this.controller,
-    this.isPassword = false,
-    required this.keyboardType,
     required this.prefixIcon,
+    this.isPassword = false,
+    this.keyboardType = TextInputType.text,
+    this.autofillHints = const [],
+    this.textInputAction = TextInputAction.next,
+    this.onSubmitted,
   });
 
   @override
@@ -24,53 +29,37 @@ class CustomTextField extends StatefulWidget {
 }
 
 class _CustomTextFieldState extends State<CustomTextField> {
-  bool _obscureText = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _obscureText = widget.isPassword;
-  }
-
-  void _toggleVisibility() {
-    setState(() {
-      _obscureText = !_obscureText;
-    });
-  }
+  late bool _obscureText = widget.isPassword;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: TextFormField(
         controller: widget.controller,
-        obscureText: widget.isPassword ? _obscureText : false,
+        obscureText: _obscureText,
+        autocorrect: false,
+        enableSuggestions: !widget.isPassword,
         keyboardType: widget.keyboardType,
+        autofillHints: widget.autofillHints,
+        textInputAction: widget.textInputAction,
+        onFieldSubmitted: (_) => widget.onSubmitted?.call(),
         validator: widget.validator,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         decoration: InputDecoration(
+          labelText: widget.label,
           prefixIcon: Icon(widget.prefixIcon),
           suffixIcon: widget.isPassword
               ? IconButton(
-                  onPressed: _toggleVisibility,
+                  tooltip: _obscureText ? 'Show password' : 'Hide password',
+                  onPressed: () => setState(() => _obscureText = !_obscureText),
                   icon: Icon(
                     _obscureText
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
-                    color: Colors.grey,
                   ),
                 )
               : null,
-          hintText: widget.hintText,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(20),
-            borderSide: BorderSide.none,
-          ),
-          filled: true,
-          fillColor: ColorManager.backgroundColorTextField,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 20,
-          ),
         ),
       ),
     );

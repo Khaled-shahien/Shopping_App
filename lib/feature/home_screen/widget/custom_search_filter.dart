@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/color_manager/color_manager.dart';
-import '../../../core/utils/size_config.dart';
 import '../cubit/product_cubit.dart';
 import 'filter_bottom_sheet.dart';
 
@@ -13,82 +13,76 @@ class CustomSearchFilter extends StatefulWidget {
 }
 
 class _CustomSearchFilterState extends State<CustomSearchFilter> {
-  final TextEditingController _controller = TextEditingController();
+  late final TextEditingController _controller = TextEditingController(
+    text: context.read<ProductCubit>().query,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    SizeConfig().init(context);
-    final productCubit = context.read<ProductCubit>();
-
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: SizeConfig.w(12),
-              vertical: SizeConfig.h(4),
-            ),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(SizeConfig.w(30)),
-              color: ColorManager.secondaryColor,
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.search, color: Colors.grey[700]),
-                SizedBox(width: SizeConfig.w(8)),
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    decoration: const InputDecoration(
-                      hintText: 'What do you need?',
-                      border: InputBorder.none,
-                    ),
-                    onChanged: (query) {
-                      productCubit.searchProducts(query);
-                    },
+    final cubit = context.read<ProductCubit>();
+    return BlocListener<ProductCubit, ProductState>(
+      // "Clear filters" resets the query from outside this field.
+      listenWhen: (_, _) => cubit.query.isEmpty,
+      listener: (context, state) {
+        if (_controller.text.trim().isNotEmpty) _controller.clear();
+      },
+      child: Row(
+        children: [
+          Expanded(
+            child: ValueListenableBuilder(
+              valueListenable: _controller,
+              builder: (context, value, _) => TextField(
+                controller: _controller,
+                textInputAction: TextInputAction.search,
+                onChanged: cubit.searchProducts,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                decoration: InputDecoration(
+                  hintText: 'What do you need?',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: value.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _controller.clear();
+                            cubit.searchProducts('');
+                          },
+                        ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(30),
+                    borderSide: BorderSide.none,
                   ),
                 ),
-                if (_controller.text.isNotEmpty)
-                  GestureDetector(
-                    onTap: () {
-                      _controller.clear();
-                      productCubit.getProducts();
-                      FocusScope.of(context).unfocus();
-                    },
-                    child: Icon(Icons.clear, color: Colors.grey[600]),
-                  ),
-              ],
+              ),
             ),
           ),
-        ),
-
-        GestureDetector(
-          onTap: () {
-            showModalBottomSheet(
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: 'Filter products',
+            style: IconButton.styleFrom(
+              backgroundColor: ColorManager.darkGray,
+              minimumSize: const Size.square(50),
+            ),
+            icon: const Icon(Icons.tune),
+            onPressed: () => showModalBottomSheet<void>(
               context: context,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
-              ),
+              isScrollControlled: true,
+              useSafeArea: true,
+              showDragHandle: true,
               backgroundColor: Colors.white,
               builder: (_) => const FilterBottomSheet(),
-            );
-          },
-          child: Container(
-            padding: EdgeInsets.all(SizeConfig.w(8)),
-            margin: EdgeInsets.only(left: SizeConfig.w(6)),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(SizeConfig.w(30)),
-              gradient: ColorManager.primaryColorGradient,
-            ),
-            child: Image.asset(
-              'assets/filter.png',
-              width: SizeConfig.w(24),
-              height: SizeConfig.h(24),
-              fit: BoxFit.contain,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

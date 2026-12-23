@@ -1,48 +1,68 @@
 import 'package:flutter/material.dart';
-import 'package:shopping_app/feature/order_details/widgets/address_card.dart';
-import 'package:shopping_app/feature/order_details/widgets/custom_button.dart';
-import 'package:shopping_app/feature/order_details/widgets/custom_status.dart';
-import 'package:shopping_app/feature/order_details/widgets/order_card.dart';
-import 'package:shopping_app/feature/order_details/widgets/payment.dart';
-import 'package:shopping_app/feature/order_details/widgets/section_tile.dart';
 
-import '../../core/widget/custom_appbar.dart';
+import '../../core/utils/formatters.dart';
+import '../cart/widget/cart_line.dart';
+import '../orders/model/order_model.dart';
 
+/// Summary of a demonstration order.
 class OrderDetailsScreen extends StatelessWidget {
-  const OrderDetailsScreen({super.key});
+  const OrderDetailsScreen({super.key, required this.order});
+
+  final OrderModel order;
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final placed = MaterialLocalizations.of(
+      context,
+    ).formatMediumDate(order.placedAt);
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: CustomAppBar(),
-      body: const SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionTitle(title: "Order"),
-            SizedBox(height: 10),
-            OrderInfoCard(),
-
-            SizedBox(height: 20),
-            SectionTitle(title: "Delivery Address"),
-            SizedBox(height: 10),
-            DeliveryAddressCard(),
-
-            SizedBox(height: 20),
-            SectionTitle(title: "Payment Method"),
-            SizedBox(height: 10),
-            PaymentMethodCard(),
-
-            SizedBox(height: 20),
-            OrderButtons(),
-
-            SizedBox(height: 20),
-
-            CurrentStatusCard(),
-          ],
-        ),
+      appBar: AppBar(title: const Text('Order details')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Icon(Icons.check_circle_outline, size: 56),
+          const SizedBox(height: 12),
+          Text(
+            'Order #${order.number} placed',
+            textAlign: TextAlign.center,
+            style: textTheme.titleLarge,
+          ),
+          Text(placed, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.info_outline),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'This is a demo. Nothing was charged and nothing will be '
+                    'delivered.',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text('Items', style: textTheme.titleMedium),
+          const SizedBox(height: 10),
+          for (final item in order.items) CartLine(item: item, editable: false),
+          const Divider(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Total', style: textTheme.titleMedium),
+              Text(formatPrice(order.total), style: textTheme.titleLarge),
+            ],
+          ),
+        ],
       ),
     );
   }

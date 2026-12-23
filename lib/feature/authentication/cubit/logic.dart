@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shopping_app/core/errors/error_messages.dart';
 import 'package:shopping_app/core/firebase/firebase_db.dart';
 import 'package:shopping_app/feature/authentication/cubit/states.dart';
 import '../models/user_model.dart';
@@ -18,7 +19,7 @@ class UserCubit extends Cubit<UserState> {
       );
       emit(UserSuccess(user));
     } catch (e) {
-      emit(UserError(e.toString()));
+      emit(UserError(friendlyErrorMessage(e)));
     }
   }
 
@@ -28,7 +29,30 @@ class UserCubit extends Cubit<UserState> {
       final user = await _firebaseDataBase.signIn(email, password);
       emit(UserSuccess(user));
     } catch (e) {
-      emit(UserError(e.toString()));
+      emit(UserError(friendlyErrorMessage(e)));
+    }
+  }
+
+  /// Restores the signed-in account on launch. Returns false when nobody is
+  /// signed in or the profile cannot be read.
+  Future<bool> restoreSession() async {
+    try {
+      final user = await _firebaseDataBase.getCurrentUser();
+      if (user == null) return false;
+      emit(UserSuccess(user));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Sends a reset email. Returns null on success or a message to show.
+  Future<String?> sendPasswordReset(String email) async {
+    try {
+      await _firebaseDataBase.sendPasswordReset(email);
+      return null;
+    } catch (e) {
+      return friendlyErrorMessage(e);
     }
   }
 
@@ -39,7 +63,7 @@ class UserCubit extends Cubit<UserState> {
       final updatedUser = user.copyWith(favList: favList);
       emit(UserSuccess(updatedUser));
     } catch (e) {
-      emit(UserError(e.toString()));
+      emit(UserError(friendlyErrorMessage(e)));
     }
   }
 
@@ -49,7 +73,7 @@ class UserCubit extends Cubit<UserState> {
       await _firebaseDataBase.signOut();
       emit(UserLoggedOut());
     } catch (e) {
-      emit(UserError(e.toString()));
+      emit(UserError(friendlyErrorMessage(e)));
     }
   }
 }
