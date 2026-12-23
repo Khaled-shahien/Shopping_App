@@ -8,11 +8,15 @@ class ProductImage extends StatelessWidget {
     required this.url,
     required this.label,
     this.fit = BoxFit.cover,
+    this.background,
   });
 
   final String url;
   final String label;
   final BoxFit fit;
+
+  /// Shown around the photo once it has loaded, when [fit] leaves space.
+  final Color? background;
 
   @override
   Widget build(BuildContext context) {
@@ -31,9 +35,15 @@ class ProductImage extends StatelessWidget {
               ? (width * ratio).round()
               : null,
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-            if (wasSynchronouslyLoaded) return child;
+            if (wasSynchronouslyLoaded) {
+              return background == null
+                  ? child
+                  : ColoredBox(color: background!, child: child);
+            }
             return ColoredBox(
-              color: Colors.grey.shade200,
+              color: frame == null
+                  ? Colors.grey.shade200
+                  : background ?? Colors.grey.shade200,
               child: AnimatedOpacity(
                 opacity: frame == null ? 0 : 1,
                 duration: MediaQuery.disableAnimationsOf(context)

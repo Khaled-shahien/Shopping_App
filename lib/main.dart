@@ -23,11 +23,14 @@ void main() async {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.database});
+
+  /// Replaces Firebase, for the demo entry point and tests.
+  final FirebaseDataBase? database;
 
   @override
   Widget build(BuildContext context) {
-    final db = FirebaseDataBase();
+    final db = database ?? FirebaseDataBase();
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => UserCubit(db)),

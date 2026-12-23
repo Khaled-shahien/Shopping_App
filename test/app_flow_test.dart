@@ -118,6 +118,10 @@ void main() {
     await tester.tap(find.text('42'));
     await tester.tap(find.text('Add to bag'));
     await tester.pumpAndSettle();
+    expect(find.text('Sneakers added to your bag'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Sneakers added to your bag'), findsNothing);
     await tester.tap(find.byTooltip('Shopping bag, 1 items'));
     await tester.pumpAndSettle();
     expect(find.text('Size: 42'), findsOneWidget);

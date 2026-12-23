@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/widget/user_avatar.dart';
 import '../authentication/cubit/logic.dart';
 import '../authentication/cubit/states.dart';
 import '../authentication/models/user_model.dart';
@@ -46,10 +47,7 @@ class ProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         children: [
           const SizedBox(height: 12),
-          const CircleAvatar(
-            radius: 44,
-            backgroundImage: AssetImage('assets/user.png'),
-          ),
+          Center(child: UserAvatar(name: user.name, radius: 44)),
           const SizedBox(height: 16),
           Text(
             user.name.isEmpty ? 'Your account' : user.name,

@@ -1,8 +1,15 @@
+import 'package:shopping_app/core/widget/user_avatar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shopping_app/feature/authentication/models/user_model.dart';
 import 'package:shopping_app/feature/home_screen/model/product_model.dart';
 
 void main() {
+  test('avatar initials use at most two words of the name', () {
+    expect(UserAvatar.initialsOf('  mona  ali hassan '), 'MA');
+    expect(UserAvatar.initialsOf('Sara'), 'S');
+    expect(UserAvatar.initialsOf('   '), '');
+  });
+
   group('ProductModel', () {
     test('round-trips through JSON', () {
       final original = ProductModel(

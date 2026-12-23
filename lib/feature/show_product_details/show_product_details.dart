@@ -29,6 +29,9 @@ class _ShowDetailsScreenState extends State<ShowDetailsScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text('${widget.product.name} added to your bag'),
+          // A snack bar with an action stays open by default. Keep that only
+          // for people using assistive navigation.
+          persist: MediaQuery.accessibleNavigationOf(context),
           action: SnackBarAction(
             label: 'View bag',
             onPressed: () => Navigator.push(
@@ -65,6 +68,7 @@ class _ShowDetailsScreenState extends State<ShowDetailsScreen> {
                 url: product.image,
                 label: product.name,
                 fit: BoxFit.contain,
+                background: Colors.white,
               ),
             ),
           ),

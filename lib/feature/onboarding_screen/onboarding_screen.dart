@@ -14,17 +14,38 @@ class OnboardingScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.only(bottom: 16),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: screenWidth * 0.15,
+            vertical: 12,
+          ),
+          // Keeps the bar as tall as the button instead of the whole screen.
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Button1(
+                text: 'Get Started',
+                onTab: () {
+                  Navigator.pushReplacementNamed(context, AppRoutes.login);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
             children: [
-              SizedBox(height: screenHeight * 0.05),
+              SizedBox(height: screenHeight * 0.03),
               SizedBox(
                 height: screenHeight * 0.45,
                 child: const CustomSliderImage(),
               ),
 
-              SizedBox(height: screenHeight * 0.06),
+              SizedBox(height: screenHeight * 0.04),
 
               Column(
                 children: [
@@ -68,20 +89,6 @@ class OnboardingScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(height: screenHeight * 0.05),
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: screenWidth * 0.15,
-                  vertical: screenHeight * 0.03,
-                ),
-                child: Button1(
-                  text: 'Get Started',
-                  onTab: () {
-                    Navigator.pushReplacementNamed(context, AppRoutes.login);
-                  },
-                ),
-              ),
-
               SizedBox(height: screenHeight * 0.02),
             ],
           ),

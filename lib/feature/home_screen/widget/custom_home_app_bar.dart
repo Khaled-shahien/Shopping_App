@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widget/user_avatar.dart';
 import '../../cart/widget/cart_button.dart';
 
 class CustomHomeAppBar extends StatelessWidget {
@@ -11,10 +12,7 @@ class CustomHomeAppBar extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Row(
       children: [
-        const CircleAvatar(
-          radius: 26,
-          backgroundImage: AssetImage('assets/user.png'),
-        ),
+        UserAvatar(name: name, radius: 26),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

@@ -75,7 +75,7 @@ class _SplashScreenState extends State<SplashScreen>
         child: Container(
           decoration: const BoxDecoration(
             image: DecorationImage(
-              image: AssetImage('assets/splashimg.png'),
+              image: AssetImage('assets/splashimg.jpg'),
               fit: BoxFit.cover,
             ),
           ),
