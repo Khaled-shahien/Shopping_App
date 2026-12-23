@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../core/color_manager/color_manager.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widget/button_1.dart';
+import '../../core/widget/product_image.dart';
+import '../cart/cart_screen.dart';
+import '../cart/cubit/cart_cubit.dart';
+import '../cart/widget/cart_button.dart';
 import '../home_screen/model/product_model.dart';
-import '../order_details/order_details.dart';
+import '../home_screen/widget/favorite_toggle_icon.dart';
 
 class ShowDetailsScreen extends StatefulWidget {
   final ProductModel product;
@@ -11,221 +20,108 @@ class ShowDetailsScreen extends StatefulWidget {
 }
 
 class _ShowDetailsScreenState extends State<ShowDetailsScreen> {
-  int selectedSize = 40;
+  late String? _size = widget.product.sizes.firstOrNull;
+
+  void _addToBag() {
+    context.read<CartCubit>().add(widget.product, size: _size);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${widget.product.name} added to your bag'),
+          action: SnackBarAction(
+            label: 'View bag',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const CartScreen()),
+            ),
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final product = widget.product;
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  CircleAvatar(
-                    backgroundColor: Colors.grey.shade300,
-                    child: IconButton(
-                      icon: Icon(Icons.arrow_back, color: Colors.black87),
-                      onPressed: () {
-                        Navigator.pop(context);
-                      },
-                    ),
-                  ),
-
-                  Text(
-                    'Details',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.black87,
-                    ),
-                  ),
-
-                  CircleAvatar(
-                    backgroundColor: Colors.grey.shade300,
-                    child: IconButton(
-                      icon: Icon(Icons.favorite, color: Colors.black87),
-                      onPressed: () {},
-                    ),
-                  ),
-                ],
+      appBar: AppBar(
+        title: const Text('Details'),
+        actions: [
+          FavoriteToggleIcon(product: product),
+          const CartButton(),
+          const SizedBox(width: 12),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.4,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: ProductImage(
+                url: product.image,
+                label: product.name,
+                fit: BoxFit.contain,
               ),
             ),
-
-            SizedBox(height: 10),
-            Expanded(
-              child: Image.network(widget.product.image, fit: BoxFit.contain),
-            ),
-
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  product.name,
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Description',
-                        style: TextStyle(fontSize: 13, color: Colors.black54),
-                      ),
-                      Text(
-                        '\$${widget.product.price}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 20,
-                        ),
-                      ),
-                    ],
+              const SizedBox(width: 12),
+              Text(formatPrice(product.price), style: textTheme.titleLarge),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            product.description,
+            style: textTheme.bodyLarge?.copyWith(color: Colors.grey.shade700),
+          ),
+          if (product.sizes.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Text('Choose size', style: textTheme.titleMedium),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final size in product.sizes)
+                  ChoiceChip(
+                    label: Text(size),
+                    selected: size == _size,
+                    showCheckmark: false,
+                    selectedColor: ColorManager.darkGray,
+                    backgroundColor: ColorManager.secondaryColor,
+                    side: BorderSide.none,
+                    labelStyle: TextStyle(
+                      color: size == _size
+                          ? Colors.white
+                          : ColorManager.darkGray,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    padding: const EdgeInsets.all(12),
+                    onSelected: (_) => setState(() => _size = size),
                   ),
-
-                  SizedBox(height: 2),
-
-                  Text(
-                    widget.product.name,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 23),
-                  ),
-
-                  SizedBox(height: 5),
-
-                  Text(
-                    widget.product.description,
-                    style: TextStyle(color: Colors.black54),
-                  ),
-
-                  SizedBox(height: 15),
-
-                  Text(
-                    'Choose Size',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-                  ),
-
-                  SizedBox(height: 10),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [40, 41, 42, 43, 44].map((size) {
-                      bool isSelected = size == selectedSize;
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            selectedSize = size;
-                          });
-                        },
-                        child: Container(
-                          width: 55,
-                          height: 52,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? Color(0xFF1E1E1E)
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: Colors.grey,
-                                      blurRadius: 5,
-                                      offset: Offset(0, 5),
-                                    ),
-                                  ]
-                                : [
-                                    BoxShadow(
-                                      color: Colors.grey.shade300,
-                                      blurRadius: 5,
-                                      offset: Offset(0, 5),
-                                    ),
-                                  ],
-                          ),
-                          child: Text(
-                            size.toString(),
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : Colors.black87,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-
-                  SizedBox(height: 20),
-
-                  Row(
-                    children: [
-                      Container(
-                        width: 55,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.grey.shade400,
-                              blurRadius: 5,
-                              offset: Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: IconButton(
-                          icon: Icon(Icons.shopping_bag_outlined),
-                          onPressed: () {},
-                        ),
-                      ),
-                      SizedBox(width: 15),
-
-                      Expanded(
-                        child: Container(
-                          height: 52,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            gradient: LinearGradient(
-                              colors: [
-                                Colors.grey.shade800,
-                                Colors.grey.shade900,
-                              ],
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                            ),
-                          ),
-                          child: TextButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => OrderDetailsScreen(),
-                                ),
-                              );
-                            },
-                            child: Text(
-                              'Order Details',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 18,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  SizedBox(height: 10),
-                ],
-              ),
+              ],
             ),
           ],
-        ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.all(16),
+        child: Button1(text: 'Add to bag', onTab: _addToBag),
       ),
     );
   }

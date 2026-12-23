@@ -1,8 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:google_nav_bar/google_nav_bar.dart';
+
 import '../../../core/color_manager/color_manager.dart';
-import '../../../core/style/style.dart';
 
 class CustomBottomNavigationBar extends StatelessWidget {
   final int currentIndex;
@@ -14,73 +13,66 @@ class CustomBottomNavigationBar extends StatelessWidget {
     required this.onTabChange,
   });
 
+  static const _tabs = [
+    (
+      icon: CupertinoIcons.home,
+      selectedIcon: CupertinoIcons.house_fill,
+      label: 'Home',
+    ),
+    (
+      icon: CupertinoIcons.heart,
+      selectedIcon: CupertinoIcons.heart_fill,
+      label: 'Favorites',
+    ),
+    (
+      icon: CupertinoIcons.bell,
+      selectedIcon: CupertinoIcons.bell_fill,
+      label: 'Updates',
+    ),
+    (
+      icon: CupertinoIcons.person,
+      selectedIcon: CupertinoIcons.person_fill,
+      label: 'Profile',
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
-
-    final imageSize = screenWidth * 0.1;
-
-    return Padding(
-      padding: EdgeInsets.all(screenWidth * 0.02),
-      child: Container(
+    return SafeArea(
+      minimum: const EdgeInsets.all(8),
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           gradient: ColorManager.primaryColorGradient,
         ),
-        child: GNav(
-          rippleColor: Colors.blueGrey,
-          hoverColor: Colors.grey,
-          gap: 8,
-          activeColor: Colors.black,
-          iconSize: screenWidth * 0.07,
-          padding: EdgeInsets.symmetric(
-            horizontal: screenWidth * 0.05,
-            vertical: screenHeight * 0.015,
-          ),
-          duration: const Duration(milliseconds: 400),
-          tabBackgroundColor: Colors.transparent,
-          color: Colors.black,
-          selectedIndex: currentIndex,
-          onTabChange: onTabChange,
-          tabs: [
-            GButton(
-              icon: CupertinoIcons.home,
-              iconColor: Colors.white,
-              iconActiveColor: Colors.white,
-              text: 'Home',
-              textStyle: StyleApp.textStyle20,
-            ),
-            GButton(
-              icon: CupertinoIcons.heart,
-              iconColor: Colors.white,
-              iconActiveColor: Colors.white,
-              text: 'Favorite',
-              textStyle: StyleApp.textStyle20,
-            ),
-            GButton(
-              icon: CupertinoIcons.bell,
-              iconColor: Colors.white,
-              iconActiveColor: Colors.white,
-              text: 'Updates',
-              textStyle: StyleApp.textStyle20,
-            ),
-            GButton(
-              icon: Icons.circle,
-              iconColor: Colors.transparent,
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(50),
-                child: Image.asset(
-                  'assets/user.png',
-                  width: imageSize,
-                  height: imageSize,
-                  fit: BoxFit.cover,
-                ),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: NavigationBar(
+            height: 68,
+            backgroundColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+            indicatorColor: Colors.white24,
+            selectedIndex: currentIndex,
+            onDestinationSelected: onTabChange,
+            labelTextStyle: WidgetStateProperty.resolveWith(
+              (states) => TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: states.contains(WidgetState.selected)
+                    ? FontWeight.bold
+                    : FontWeight.w500,
               ),
-              text: 'Profile',
-              textStyle: StyleApp.textStyle20,
             ),
-          ],
+            destinations: [
+              for (final tab in _tabs)
+                NavigationDestination(
+                  icon: Icon(tab.icon, color: Colors.white),
+                  selectedIcon: Icon(tab.selectedIcon, color: Colors.white),
+                  label: tab.label,
+                ),
+            ],
+          ),
         ),
       ),
     );

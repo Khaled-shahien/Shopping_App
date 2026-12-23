@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../core/color_manager/color_manager.dart';
-import '../../../core/utils/size_config.dart';
+
+import '../../../core/widget/button_1.dart';
 import '../cubit/product_cubit.dart';
+import 'category_selector.dart';
 
 class FilterBottomSheet extends StatefulWidget {
   const FilterBottomSheet({super.key});
@@ -12,151 +13,61 @@ class FilterBottomSheet extends StatefulWidget {
 }
 
 class _FilterBottomSheetState extends State<FilterBottomSheet> {
-  String selectedCategory = 'All';
-  double priceValue = 200;
+  late final ProductCubit _cubit = context.read<ProductCubit>();
+
+  // The slider ends at the most expensive product, rounded up to a step of
+  // ten, so the maximum position never hides anything.
+  late final double _limit = _cubit.highestPrice <= 0
+      ? 10
+      : (_cubit.highestPrice / 10).ceil() * 10;
+
+  late String _category = _cubit.category;
+  late double _price = (_cubit.maxPrice ?? _limit).clamp(0, _limit);
 
   @override
   Widget build(BuildContext context) {
-    SizeConfig().init(context);
-    final productCubit = context.read<ProductCubit>();
-
-    return Padding(
-      padding: EdgeInsets.all(SizeConfig.w(16)),
+    final titles = Theme.of(context).textTheme;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: Container(
-              width: SizeConfig.w(50),
-              height: SizeConfig.h(5),
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(20),
-              ),
-            ),
+          Text('Filter options', style: titles.titleLarge),
+          const SizedBox(height: 16),
+          Text('Category', style: titles.titleSmall),
+          const SizedBox(height: 8),
+          CategorySelector(
+            selected: _category,
+            onSelected: (value) => setState(() => _category = value),
           ),
-          SizedBox(height: SizeConfig.h(16)),
-
-          Text(
-            'Filter Options',
-            style: TextStyle(
-              fontSize: SizeConfig.w(18),
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: SizeConfig.h(16)),
-
-          Text(
-            'Category',
-            style: TextStyle(
-              fontSize: SizeConfig.w(14),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: SizeConfig.h(8)),
-          Wrap(
-            spacing: SizeConfig.w(8),
-            children: [
-              for (var category in ['PoPular', 'Clothes', 'Watches', 'Bags'])
-                GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      selectedCategory = category;
-                    });
-                  },
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: SizeConfig.w(14),
-                      vertical: SizeConfig.h(8),
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: selectedCategory == category
-                          ? ColorManager.primaryColorGradient
-                          : null,
-                      color: selectedCategory == category
-                          ? null
-                          : Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(SizeConfig.w(20)),
-                      border: Border.all(
-                        color: selectedCategory == category
-                            ? Colors.transparent
-                            : Colors.grey.shade400,
-                      ),
-                    ),
-                    child: Text(
-                      category,
-                      style: TextStyle(
-                        color: selectedCategory == category
-                            ? Colors.white
-                            : Colors.black87,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-
-          SizedBox(height: SizeConfig.h(20)),
-
-          Text(
-            'Max Price: \$${priceValue.round()}',
-            style: TextStyle(
-              fontSize: SizeConfig.w(14),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          const SizedBox(height: 20),
+          Text('Max price: \$${_price.round()}', style: titles.titleSmall),
           Slider(
-            activeColor: ColorManager.primaryColorGradient.colors.first,
-            value: priceValue,
-            min: 0,
-            max: 200,
-            divisions: 20,
-            label: "\$${priceValue.round()}",
-            onChanged: (v) {
-              setState(() {
-                priceValue = v;
-              });
+            value: _price,
+            max: _limit,
+            divisions: (_limit / 10).round(),
+            label: '\$${_price.round()}',
+            onChanged: (value) => setState(() => _price = value),
+          ),
+          const SizedBox(height: 12),
+          Button1(
+            text: 'Apply filters',
+            onTab: () {
+              _cubit.filterProducts(
+                category: _category,
+                maxPrice: _price >= _limit ? null : _price,
+              );
+              Navigator.pop(context);
             },
           ),
-
-          SizedBox(height: SizeConfig.h(16)),
-          SizedBox(
-            width: double.infinity,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: ColorManager.primaryColorGradient,
-                borderRadius: BorderRadius.circular(SizeConfig.w(20)),
-              ),
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  elevation: 0,
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(SizeConfig.w(20)),
-                  ),
-                ),
-                onPressed: () {
-                  productCubit.filterProducts(
-                    category: selectedCategory,
-                    maxPrice: priceValue,
-                  );
-                  Navigator.pop(context);
-                },
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: SizeConfig.h(10)),
-                  child: Text(
-                    'Apply Filters',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: SizeConfig.w(16),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
+          Center(
+            child: TextButton(
+              onPressed: () {
+                _cubit.clearFilters();
+                Navigator.pop(context);
+              },
+              child: const Text('Clear filters'),
             ),
           ),
         ],

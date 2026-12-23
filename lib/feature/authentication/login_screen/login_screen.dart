@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shopping_app/feature/authentication/widget/custom_app_bar.dart';
-import 'package:shopping_app/feature/authentication/widget/custom_text_field.dart';
+
+import '../../../core/routes/app_routes.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/widget/button_1.dart';
-import '../../home/home.dart';
 import '../cubit/logic.dart';
 import '../cubit/states.dart';
-import '../signup_screen/signup_screen.dart';
+import '../widget/auth_scaffold.dart';
+import '../widget/custom_text_field.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -16,196 +17,92 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  late TextEditingController emailController;
-  late TextEditingController passwordController;
-  final GlobalKey<FormState> _formKey = GlobalKey();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
 
   @override
-  void initState() {
-    super.initState();
-    emailController = TextEditingController();
-    passwordController = TextEditingController();
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    context.read<UserCubit>().signIn(_email.text.trim(), _password.text);
+  }
+
+  Future<void> _resetPassword() async {
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final email = _email.text.trim();
+    final problem = validateEmail(email);
+    if (problem != null) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Enter your email above, then tap Forgot password.'),
+        ),
+      );
+      return;
+    }
+    final error = await context.read<UserCubit>().sendPasswordReset(email);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          error ?? 'If $email has an account, a reset link is on its way.',
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final height = size.height;
-    final width = size.width;
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: width * 0.04,
-              vertical: height * 0.02,
-            ),
-            child: BlocConsumer<UserCubit, UserState>(
-              builder: (context, state) {
-                var cubit = context.read<UserCubit>();
-
-                return Form(
-                  key: _formKey,
-                  child: Column(
-                    children: [
-                      CustomAppBar(
-                        image: 'assets/Frame 53.png',
-                        heightValue: 0.3,
-                      ),
-                      SizedBox(height: height * 0.02),
-
-                      Text(
-                        'Welcome',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: width * 0.06,
-                        ),
-                      ),
-                      SizedBox(height: height * 0.005),
-
-                      Text(
-                        'Login to your account',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w400,
-                          fontSize: width * 0.045,
-                          color: Colors.grey,
-                        ),
-                      ),
-
-                      SizedBox(height: height * 0.02),
-
-                      CustomTextField(
-                        hintText: 'Mobile or Email',
-                        validator: (value) {
-                          if (value!.isEmpty) return 'Please enter your email';
-                          return null;
-                        },
-                        controller: emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        prefixIcon: Icons.email_outlined,
-                      ),
-
-                      CustomTextField(
-                        hintText: 'Password',
-                        validator: (value) {
-                          if (value!.isEmpty) {
-                            return 'Please enter your password';
-                          }
-                          if (value.length < 6) {
-                            return 'Password must be at least 6 characters';
-                          }
-                          return null;
-                        },
-                        controller: passwordController,
-                        keyboardType: TextInputType.number,
-                        prefixIcon: Icons.password_outlined,
-                        isPassword: true,
-                      ),
-
-                      SizedBox(height: height * 0.01),
-
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: width * 0.04),
-                        child: Row(
-                          children: [
-                            Image.asset('assets/right.png', width: 20),
-                            SizedBox(width: 5),
-                            Text(
-                              "Remember Me",
-                              style: TextStyle(
-                                fontSize: width * 0.04,
-                                color: Colors.blue,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              "Forget Password",
-                              style: TextStyle(
-                                fontSize: width * 0.04,
-                                color: Colors.red,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      SizedBox(height: height * 0.02),
-
-                      SizedBox(height: height * 0.02),
-
-                      Button1(
-                        text: 'Login',
-                        onTab: () {
-                          if (_formKey.currentState!.validate()) {
-                            cubit.signIn(
-                              emailController.text,
-                              passwordController.text,
-                            );
-                          }
-                        },
-                      ),
-
-                      SizedBox(height: height * 0.02),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            "Don't have an account?  ",
-                            style: TextStyle(fontSize: width * 0.045),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const SignupScreen(),
-                                ),
-                              );
-                            },
-                            child: Text(
-                              "Sign Up",
-                              style: TextStyle(
-                                decoration: TextDecoration.underline,
-                                decorationColor: Colors.blue,
-                                fontSize: width * 0.045,
-                                color: Colors.blueAccent,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: height * 0.02),
-                    ],
-                  ),
-                );
-              },
-              listener: (context, state) {
-                if (state is UserSuccess) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Login successful!'),
-                      duration: Duration(seconds: 2),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => Home(name: state.user.name),
-                    ),
-                  );
-                }
-              },
+    final busy = context.select<UserCubit, bool>((c) => c.state is UserLoading);
+    return Form(
+      key: _formKey,
+      child: AuthScaffold(
+        image: 'assets/Frame 53.png',
+        title: 'Welcome',
+        subtitle: 'Login to your account',
+        children: [
+          CustomTextField(
+            label: 'Email',
+            controller: _email,
+            validator: validateEmail,
+            keyboardType: TextInputType.emailAddress,
+            prefixIcon: Icons.email_outlined,
+            autofillHints: const [AutofillHints.email],
+          ),
+          CustomTextField(
+            label: 'Password',
+            controller: _password,
+            validator: validatePassword,
+            prefixIcon: Icons.lock_outline,
+            isPassword: true,
+            autofillHints: const [AutofillHints.password],
+            textInputAction: TextInputAction.done,
+            onSubmitted: busy ? null : _submit,
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: busy ? null : _resetPassword,
+              child: const Text('Forgot password?'),
             ),
           ),
-        ),
+          const SizedBox(height: 8),
+          Button1(text: 'Login', isLoading: busy, onTab: _submit),
+          const SizedBox(height: 12),
+          AuthSwitchRow(
+            question: "Don't have an account?",
+            action: 'Sign up',
+            onPressed: busy
+                ? null
+                : () =>
+                      Navigator.pushReplacementNamed(context, AppRoutes.signup),
+          ),
+        ],
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shopping_app/feature/authentication/cubit/logic.dart';
 import 'package:shopping_app/feature/authentication/cubit/states.dart';
@@ -46,7 +47,7 @@ void main() {
   });
 
   test('signUp reports a failure as an error state', () async {
-    db.error = StateError('email-already-in-use');
+    db.error = FirebaseException(plugin: 'auth', code: 'email-already-in-use');
 
     final states = await record(
       cubit,
@@ -54,7 +55,10 @@ void main() {
     );
 
     expect(states.last, isA<UserError>());
-    expect((states.last as UserError).message, contains('email-already'));
+    expect(
+      (states.last as UserError).message,
+      'An account with this email already exists.',
+    );
   });
 
   test('signIn succeeds with the right password', () async {
@@ -77,7 +81,10 @@ void main() {
       () => cubit.signIn('sara@example.com', 'nope'),
     );
 
-    expect(states.last, isA<UserError>());
+    expect(
+      (states.last as UserError).message,
+      'The email or password is incorrect.',
+    );
   });
 
   test('updateFavList stores and emits the new favorites', () async {
@@ -104,6 +111,32 @@ void main() {
     final states = await record(cubit, () => cubit.updateFavList(user, ['p1']));
 
     expect(states.last, isA<UserError>());
+  });
+
+  test('restoreSession emits the saved user', () async {
+    await db.signUp(name: 'Sara', email: 's@example.com', password: 'secret-1');
+
+    expect(await cubit.restoreSession(), isTrue);
+    expect((cubit.state as UserSuccess).user.name, 'Sara');
+  });
+
+  test('restoreSession is false when signed out or offline', () async {
+    expect(await cubit.restoreSession(), isFalse);
+
+    db.error = StateError('offline');
+    expect(await cubit.restoreSession(), isFalse);
+    expect(cubit.state, isA<UserInitial>());
+  });
+
+  test('sendPasswordReset returns null or a message', () async {
+    expect(await cubit.sendPasswordReset('sara@example.com'), isNull);
+    expect(db.calls, contains('sendPasswordReset:sara@example.com'));
+
+    db.error = FirebaseException(plugin: 'auth', code: 'too-many-requests');
+    expect(
+      await cubit.sendPasswordReset('sara@example.com'),
+      contains('Too many attempts'),
+    );
   });
 
   test('signOut emits logged out', () async {

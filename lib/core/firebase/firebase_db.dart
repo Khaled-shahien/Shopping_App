@@ -41,7 +41,23 @@ class FirebaseDataBase {
         .doc(credential.user!.uid)
         .get();
 
-    return UserModel.fromMap(doc.data() as Map<String, dynamic>);
+    return _userFrom(credential.user!, doc);
+  }
+
+  Future<void> sendPasswordReset(String email) =>
+      _auth.sendPasswordResetEmail(email: email);
+
+  /// Reads the profile document, falling back to the account itself when the
+  /// document is missing (for example when sign-up was interrupted).
+  UserModel _userFrom(User account, DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>?;
+    if (data != null) return UserModel.fromMap({...data, 'id': account.uid});
+    return UserModel(
+      id: account.uid,
+      name: account.displayName ?? '',
+      email: account.email ?? '',
+      favList: [],
+    );
   }
 
   Future<UserModel?> getCurrentUser() async {
@@ -53,19 +69,21 @@ class FirebaseDataBase {
         .doc(currentUser.uid)
         .get();
 
-    return UserModel.fromMap(doc.data() as Map<String, dynamic>);
+    return _userFrom(currentUser, doc);
   }
 
   Future<void> updateFavList(String userId, List<String> favList) async {
-    await _firestore.collection('users').doc(userId).update({
+    await _firestore.collection('users').doc(userId).set({
       'favList': favList,
-    });
+    }, SetOptions(merge: true));
   }
 
   Future<void> signOut() async {
     await _auth.signOut();
   }
 
+  /// Seeds the demo catalog. Run once against a new Firebase project; calling
+  /// it again adds the products a second time.
   Future<void> productToFirebase() async {
     final List<ProductModel> productsData = [
       ProductModel(
@@ -279,7 +297,12 @@ class FirebaseDataBase {
     QuerySnapshot querySnapshot = await _firestore.collection('products').get();
 
     List<ProductModel> products = querySnapshot.docs
-        .map((doc) => ProductModel.fromJson(doc.data() as Map<String, dynamic>))
+        .map(
+          (doc) => ProductModel.fromJson({
+            ...doc.data() as Map<String, dynamic>,
+            'id': doc.id,
+          }),
+        )
         .toList();
 
     return products;

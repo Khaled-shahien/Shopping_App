@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:shopping_app/core/color_manager/color_manager.dart';
-import 'package:shopping_app/feature/home_screen/model/product_model.dart';
+
+import '../../../core/utils/formatters.dart';
+import '../../../core/widget/product_image.dart';
+import '../../home_screen/model/product_model.dart';
+import '../../home_screen/widget/favorite_toggle_icon.dart';
+import '../../show_product_details/show_product_details.dart';
 
 class FavoriteItemCard extends StatelessWidget {
   final ProductModel product;
@@ -9,65 +13,57 @@ class FavoriteItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-
-    return Container(
-      margin: EdgeInsets.only(bottom: width * 0.04),
-      padding: EdgeInsets.all(width * 0.03),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.grey.shade100,
         borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              product.image,
-              width: width * 0.25,
-              height: width * 0.25,
-              fit: BoxFit.cover,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => ShowDetailsScreen(product: product),
             ),
           ),
-          SizedBox(width: width * 0.04),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
               children: [
-                Text(
-                  product.name,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: width * 0.04,
-                    color: ColorManager.darkGray,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox.square(
+                    dimension: 88,
+                    child: ProductImage(
+                      url: product.image,
+                      label: product.name,
+                    ),
                   ),
                 ),
-                Text(
-                  "Size: 40",
-                  style: TextStyle(
-                    fontSize: width * 0.035,
-                    color: ColorManager.lightGray,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        product.category,
+                        style: TextStyle(color: Colors.grey.shade700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(formatPrice(product.price)),
+                    ],
                   ),
                 ),
-                Text(
-                  "Quantity: 01",
-                  style: TextStyle(
-                    fontSize: width * 0.035,
-                    color: ColorManager.lightGray,
-                  ),
-                ),
+                FavoriteToggleIcon(product: product),
               ],
             ),
           ),
-          Text(
-            "\$${product.price.toStringAsFixed(2)}",
-            style: TextStyle(
-              color: Colors.blueAccent,
-              fontWeight: FontWeight.bold,
-              fontSize: width * 0.045,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

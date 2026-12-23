@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:shopping_app/core/firebase/firebase_db.dart';
 import 'package:shopping_app/feature/authentication/models/user_model.dart';
 import 'package:shopping_app/feature/home_screen/model/product_model.dart';
@@ -49,7 +50,7 @@ class FakeFirebaseDataBase implements FirebaseDataBase {
     calls.add('signIn');
     _maybeThrow();
     if (passwords[email] != password) {
-      throw StateError('wrong-password');
+      throw FirebaseException(plugin: 'auth', code: 'wrong-password');
     }
     return users.values.firstWhere((u) => u.email == email);
   }
@@ -66,6 +67,12 @@ class FakeFirebaseDataBase implements FirebaseDataBase {
     calls.add('updateFavList');
     _maybeThrow();
     users[userId] = users[userId]!.copyWith(favList: favList);
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    calls.add('sendPasswordReset:$email');
+    _maybeThrow();
   }
 
   @override
