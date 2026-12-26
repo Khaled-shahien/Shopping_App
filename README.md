@@ -120,9 +120,13 @@ flutterfire configure
 
 - Firebase client keys identify the project and are not secrets, but they should
   be restricted to this app in the Google Cloud console.
-- This repository has no Firestore security rules. Before real use, add rules
-  that let users read and write only their own `users` document and make
-  products read-only.
+- [`firestore.rules`](firestore.rules) lets people read and write only their own
+  `users` document, never accepts a password there, and makes products
+  read-only. The rules protect a project only after they are deployed to it:
+
+  ```bash
+  firebase deploy --only firestore:rules --project <your-project>
+  ```
 
 ## Testing
 
@@ -137,11 +141,19 @@ flutter test
 They use an in-memory replacement for Firebase, so they need no network. CI
 runs all three commands on every pull request.
 
+The security rules have tests of their own. They need Node.js and Java 21 or
+newer, and run against a local emulator:
+
+```bash
+cd firestore-tests
+npm ci
+npx firebase-tools@15 emulators:exec --only firestore --project demo-shopping --config ../firebase.json "npm test"
+```
+
 ## Project status
 
 Planned work:
 
-- Firestore security rules with emulator tests
 - Service-backed orders and payments
 - An application id other than `com.example.shopping_app` before any store release
 

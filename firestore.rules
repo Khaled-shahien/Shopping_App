@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// Shopping App - Cloud Firestore security rules.
+//
+//   users/{uid}      profile, favorites and bag of one account
+//   products/{id}    the catalog, edited in the Firebase console only
+//
+// Everything that is not named here is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function data() {
+      return request.resource.data;
+    }
+
+    function optionalString(field, max) {
+      return !(field in data())
+          || (data()[field] is string && data()[field].size() <= max);
+    }
+
+    function isValidUser(uid) {
+      return data().keys().hasOnly(['id', 'name', 'email', 'favList', 'bag', 'password'])
+          && (!('id' in data()) || data().id == uid)
+          && optionalString('name', 100)
+          && optionalString('email', 254)
+          && (!('favList' in data())
+              || (data().favList is list && data().favList.size() <= 500))
+          && (!('bag' in data())
+              || (data().bag is map && data().bag.size() <= 100));
+    }
+
+    // The first versions of the app stored the password here. It may stay
+    // unread in an old document until the app removes it, but nobody can add
+    // or change one.
+    function keepsPasswordOut() {
+      return !('password' in data())
+          || (resource != null
+              && 'password' in resource.data
+              && data().password == resource.data.password);
+    }
+
+    match /users/{uid} {
+      allow get, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+          && isValidUser(uid)
+          && keepsPasswordOut();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
