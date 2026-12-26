@@ -27,8 +27,8 @@ class ProfileScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('Sign out?'),
         content: const Text(
-          'Your favorites and bag stay in your account. Orders stay on this '
-          'phone until you sign in again.',
+          'Your favorites, bag and orders are here again when you sign in on '
+          'this phone. Orders are on this phone only.',
         ),
         actions: [
           TextButton(

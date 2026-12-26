@@ -185,7 +185,20 @@ void main() {
   testWidgets('an account can be deleted with its password', (tester) async {
     final app = LaunchedApp();
     await app.db.signIn('sara@example.com', 'secret-1');
+    // What the account did not get yet, as an earlier start left it.
+    app.store.values['waiting.bag.uid-1'] =
+        '[{"productId":"gold-watch","quantity":1}]';
+    app.store.values['waiting.favorites.uid-1'] = '["gold-watch"]';
+    app.db.error = StateError('refused');
     await app.open(tester);
+    app.db
+      ..error = null
+      ..products = testCatalog;
+    await tester.pumpAndSettle();
+    await tester.openTabNamed(HomeTab.bag);
+    await tester.tapAndSettle(find.text('Place demo order'));
+    await tester.tapAndSettle(find.text('Continue shopping'));
+    expect(app.store.values.keys, contains('orders.uid-1'));
     await tester.openTabNamed(HomeTab.account);
 
     await tester.tapAndSettle(find.text('Delete account'));
@@ -199,6 +212,85 @@ void main() {
     expect(find.text('Your account is deleted.'), findsOneWidget);
     expect(find.text('Take your bag with you'), findsOneWidget);
     expect(app.db.users, isEmpty);
+    expect(app.store.values.keys, isNot(contains(contains('uid-1'))));
+  });
+
+  testWidgets('the introduction never replaces the open app', (tester) async {
+    // Somebody who used version 1.0.0 is signed in and never saw it.
+    final app = LaunchedApp(introductionSeen: false);
+    await app.db.signIn('sara@example.com', 'secret-1');
+    await app.open(tester);
+    await tester.openTabNamed(HomeTab.account);
+    await tester.tapAndSettle(find.text('Sign out'));
+    await tester.tapAndSettle(find.text('Sign out').last);
+    await tester.tapAndSettle(find.text('Appearance'));
+    await tester.tapAndSettle(find.text('Dark'));
+
+    expect(find.text('Start shopping'), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('buying again says when the bag is full', (tester) async {
+    final app = LaunchedApp();
+    app.store.values['guest.bag'] =
+        '[{"productId":"gold-watch","quantity":10}]';
+    await app.open(tester);
+    await tester.openTabNamed(HomeTab.bag);
+    await tester.tapAndSettle(find.text('Place demo order'));
+    await tester.tapAndSettle(find.text('Continue shopping'));
+    await tester.openTabNamed(HomeTab.account);
+    await tester.tapAndSettle(find.text('Orders'));
+    await tester.tapAndSettle(find.text('Order #1'));
+    await tester.tapAndSettle(find.text('Buy again'));
+    expect(find.text('Added to your bag'), findsOneWidget);
+
+    await tester.tapAndSettle(find.text('Buy again'));
+    expect(find.text('Added to your bag'), findsNothing);
+    expect(find.text('Your bag cannot take more of this'), findsOneWidget);
+  });
+
+  testWidgets('a saved bag that is on its way is not an empty bag', (
+    tester,
+  ) async {
+    final app = LaunchedApp();
+    await app.db.signIn('sara@example.com', 'secret-1');
+    app.db.documentsWait = true;
+    await app.open(tester, settle: false);
+    await tester.tap(tab('Bag'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Your bag is empty'), findsNothing);
+    expect(find.text('Getting your bag'), findsOneWidget);
+    await tester.tap(tab('Favorites'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('No favorites yet'), findsNothing);
+    expect(find.text('Getting your favorites'), findsOneWidget);
+
+    app.db.sendDocuments();
+    await tester.pumpAndSettle();
+    expect(find.text('No favorites yet'), findsOneWidget);
+  });
+
+  testWidgets('with assistive navigation only notices with a button stay', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    final app = LaunchedApp();
+    await app.open(tester);
+    await tester.openTabNamed(HomeTab.account);
+    await tester.tapAndSettle(find.text('Sign in'));
+    await tester.signIn();
+    expect(find.text('You are signed in.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text('You are signed in.'), findsNothing);
+
+    await tester.openTabNamed(HomeTab.shop);
+    await tester.openProduct('Gold Watch');
+    await tester.tapAndSettle(find.text('Add to bag'));
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text('View bag'), findsOneWidget);
   });
 
   testWidgets('a favorite can be removed and brought back', (tester) async {

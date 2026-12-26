@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shopping_app/core/firebase/firebase_db.dart';
 import 'package:shopping_app/feature/authentication/cubit/logic.dart';
 
 import '../tool/memory_database.dart';
@@ -33,6 +34,22 @@ void main() {
     await pumpEventQueue();
 
     expect(users.state.user!.favorites, {'p1'});
+  });
+
+  testWidgets('asks for the document again after an error', (tester) async {
+    db.documentError = StateError('refused');
+    final fresh = UserCubit(db);
+    await fresh.signIn('sara@example.com', 'secret-1');
+    await tester.pump();
+    expect(fresh.state.isLoading, isTrue);
+    expect(await fresh.changeName('Mona'), contains('Check your internet'));
+
+    db.documentError = null;
+    await tester.pump(retryAfter);
+    await tester.pump();
+    expect(fresh.state.isLoading, isFalse);
+    expect(fresh.state.user!.favorites, {'p1'});
+    await fresh.close();
   });
 
   test('a failure becomes a message and changes nothing', () async {

@@ -100,7 +100,7 @@ void main() {
       expect(bag.state, [line('sneakers', size: '40')]);
     });
 
-    test('signing in adds it, and this phone wins', () async {
+    test('signing in adds it, and the larger quantity counts', () async {
       db.addAccount(
         'mona@example.com',
         bag: [line('tote', quantity: 5), line('cap')],
@@ -110,12 +110,12 @@ void main() {
       await signIn('mona@example.com');
 
       expect(saved('uid-2'), [
-        line('tote'),
+        line('tote', quantity: 5),
         line('cap'),
         line('sneakers', size: '40'),
       ]);
       expect(bag.state, unorderedEquals(saved('uid-2')));
-      expect(store.values.keys, isNot(contains(CartCubit.storageKey)));
+      expect(store.values.keys, [contains('usualSizes')]);
     });
 
     test('it stays on the phone until the account has it', () async {
@@ -123,7 +123,7 @@ void main() {
       await users.signIn('sara@example.com', 'secret-1');
       db.offline = true;
       await pumpEventQueue();
-      expect(store.values, contains(CartCubit.storageKey));
+      expect(store.values, contains(CartCubit.keyFor('uid-1')));
       expect(bag.state, [line('tote')]);
 
       // A change in the meantime must not be undone by the old copy.
@@ -135,7 +135,7 @@ void main() {
       await pumpEventQueue();
       expect(bag.state, isEmpty);
       expect(saved(), isEmpty);
-      expect(store.values, isNot(contains(CartCubit.storageKey)));
+      expect(store.values, isNot(contains(CartCubit.keyFor('uid-1'))));
     });
 
     test('it is not lost when the account refuses it', () async {
@@ -144,7 +144,48 @@ void main() {
       db.error = StateError('refused');
       await pumpEventQueue();
       expect(bag.state, [line('tote')]);
-      expect(store.values, contains(CartCubit.storageKey));
+      expect(store.values, isNotEmpty);
+
+      // Neither is it by a change that the account refuses as well.
+      expect(await bag.setQuantity(bag.state.single, 2), isFalse);
+      await pumpEventQueue();
+      expect(bag.state, [line('tote')]);
+      await close();
+      open();
+      await pumpEventQueue();
+      expect(bag.state, [line('tote')]);
+    });
+
+    test('what the account did not get is not for the next person', () async {
+      db.addAccount('mona@example.com');
+      await bag.add(bagProduct);
+      await users.signIn('sara@example.com', 'secret-1');
+      db.error = StateError('refused');
+      await pumpEventQueue();
+      db.error = null;
+      await users.signOut();
+      await pumpEventQueue();
+      expect(bag.state, isEmpty);
+
+      await signIn('mona@example.com');
+      expect(bag.state, isEmpty);
+      expect(saved('uid-2'), isEmpty);
+
+      await users.signOut();
+      await signIn();
+      expect(saved(), [line('tote')]);
+    });
+
+    test('as much of it moves as the account can hold', () async {
+      db.addAccount(
+        'mona@example.com',
+        bag: [for (var i = 0; i < 99; i++) line('saved-$i')],
+      );
+      await bag.addAll([line('tote'), line('cap'), line('saved-3')]);
+      await signIn('mona@example.com');
+
+      expect(saved('uid-2'), hasLength(CartCubit.maxLines));
+      expect(bag.state, hasLength(101), reason: 'the rest is still here');
     });
   });
 
@@ -167,6 +208,35 @@ void main() {
 
       expect(await result, isFalse);
       expect(bag.state, isEmpty);
+    });
+
+    test('buying again with a full bag does not empty it', () async {
+      await bag.addAll([
+        for (var i = 0; i < CartCubit.maxLines; i++) line('p-$i'),
+      ]);
+      await bag.addAll([line('tote')]);
+      await pumpEventQueue();
+
+      expect(bag.state, hasLength(CartCubit.maxLines));
+      expect(saved(), hasLength(CartCubit.maxLines));
+    });
+
+    test('nothing is overwritten before the saved bag is here', () async {
+      await db.changeBag('uid-1', {'tote|': line('tote', quantity: 4)});
+      await users.signOut();
+      db.documentsWait = true;
+      await signIn();
+      expect(users.state.isLoading, isTrue);
+
+      await bag.add(bagProduct);
+      expect(bag.state, [line('tote')]);
+      expect(saved(), [line('tote', quantity: 4)]);
+
+      db.sendDocuments();
+      await pumpEventQueue();
+      expect(users.state.isLoading, isFalse);
+      expect(bag.state, [line('tote', quantity: 4)]);
+      expect(saved(), [line('tote', quantity: 4)]);
     });
 
     test('signing out hides it and forgets the sizes', () async {

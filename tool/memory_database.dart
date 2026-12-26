@@ -24,9 +24,15 @@ class MemoryDatabase implements FirebaseDataBase {
   /// Thrown by every request while it is set.
   Object? error;
 
+  /// Ends the stream of a document while it is set.
+  Object? documentError;
+
   /// While true, writes show on this phone but do not reach the server, so
   /// their futures do not complete.
   bool offline = false;
+
+  /// While true, the documents of accounts are still on their way.
+  bool documentsWait = false;
 
   /// The documents, by account id.
   final Map<String, UserModel> users = {};
@@ -56,6 +62,11 @@ class MemoryDatabase implements FirebaseDataBase {
     _catalog.add(null);
   }
 
+  void sendDocuments() {
+    documentsWait = false;
+    users.keys.forEach(_documents.add);
+  }
+
   /// Creates an account without signing in.
   UserModel addAccount(
     String email, {
@@ -72,6 +83,7 @@ class MemoryDatabase implements FirebaseDataBase {
       email: email,
       favorites: favorites,
       bag: bag,
+      isLoaded: true,
     );
   }
 
@@ -82,10 +94,19 @@ class MemoryDatabase implements FirebaseDataBase {
     if (offline) throw FirebaseException(plugin: 'auth', code: 'unavailable');
   }
 
+  /// Like Firestore: the change shows at once, and a refusal takes it back
+  /// after the future has failed.
   Future<void> _write(String userId, UserModel Function(UserModel) change) {
-    if (error case final error?) return Future.error(error);
-    users[userId] = change(users[userId]!);
+    final before = users[userId]!;
+    users[userId] = change(before);
     _documents.add(userId);
+    if (error case final error?) {
+      return Future.microtask(() {
+        users[userId] = before;
+        Timer.run(() => _documents.add(userId));
+        throw error;
+      });
+    }
     if (!offline) return Future.value();
     final waiting = Completer<void>();
     _whenOnline.add(waiting);
@@ -108,12 +129,14 @@ class MemoryDatabase implements FirebaseDataBase {
 
   @override
   Stream<UserModel> watchUser(UserModel account) => Stream.multi((listener) {
+    if (documentError case final error?) return listener.addError(error);
     final changes = _documents.stream.listen((id) {
-      if (id == account.id) listener.add(users[id] ?? account);
+      if (id == account.id && !documentsWait) {
+        listener.add(users[id] ?? account);
+      }
     });
-    listener
-      ..onCancel = changes.cancel
-      ..add(users[account.id] ?? account);
+    listener.onCancel = changes.cancel;
+    if (!documentsWait) listener.add(users[account.id] ?? account);
   });
 
   @override
@@ -160,6 +183,7 @@ class MemoryDatabase implements FirebaseDataBase {
       email: user.email,
       favorites: user.favorites,
       bag: user.bag,
+      isLoaded: true,
     ),
   );
 
@@ -192,6 +216,7 @@ class MemoryDatabase implements FirebaseDataBase {
         for (final line in bag.values.nonNulls)
           if (!user.bag.any((other) => other.key == line.key)) line,
       ],
+      isLoaded: true,
     ),
   );
 
@@ -204,8 +229,13 @@ class MemoryDatabase implements FirebaseDataBase {
       _change(userId, favorites: (saved) => saved.difference(ids.toSet()));
 
   @override
-  Future<void> changeBag(String userId, Map<String, BagLine?> changes) =>
-      _change(userId, bag: changes);
+  Future<void> changeBag(String userId, Map<String, BagLine?> changes) {
+    if (changes.isNotEmpty) return _change(userId, bag: changes);
+    // Firestore replaces the whole field when the map is empty.
+    return changeBag(userId, {
+      for (final line in users[userId]!.bag) line.key: null,
+    });
+  }
 
   @override
   Stream<Catalog> watchProducts() => Stream.multi((listener) {

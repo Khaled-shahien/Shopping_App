@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shopping_app/core/firebase/firebase_db.dart';
 import 'package:shopping_app/core/storage/json_store.dart';
 import 'package:shopping_app/core/theme/theme_cubit.dart';
 import 'package:shopping_app/feature/authentication/cubit/logic.dart';
@@ -65,15 +66,27 @@ void main() {
       expect(cubit.state.error, contains('Check your internet'));
 
       db.error = null;
-      await cubit.refresh();
+      expect(await cubit.refresh(), isTrue);
       expect(cubit.state.status, CatalogStatus.ready);
+    });
+
+    testWidgets('follows the shop again after an error', (tester) async {
+      db.error = StateError('refused');
+      final shop = ProductCubit(db);
+      await tester.pump();
+      expect(shop.state.status, CatalogStatus.failure);
+
+      db.error = null;
+      await tester.pump(retryAfter);
+      await tester.pump();
+      expect(shop.state.status, CatalogStatus.ready);
+      await shop.close();
     });
 
     test('a failure keeps the products that are already there', () async {
       await pumpEventQueue();
       db.error = StateError('offline');
-      cubit.refresh().ignore();
-      await pumpEventQueue();
+      expect(await cubit.refresh(), isFalse);
 
       expect(cubit.state.status, CatalogStatus.ready);
       expect(names(), hasLength(4));

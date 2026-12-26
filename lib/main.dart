@@ -79,13 +79,30 @@ class MyApp extends StatelessWidget {
           theme: buildAppTheme(),
           darkTheme: buildAppTheme(Brightness.dark),
           themeMode: mode,
-          home:
-              OnboardingScreen.wasSeen(store) ||
-                  context.read<UserCubit>().state.user != null
-              ? const Home()
-              : OnboardingScreen(store: store),
+          home: _FirstPage(store: store),
         ),
       ),
     );
   }
+}
+
+/// Decides once. A later sign-out must not bring the introduction back over
+/// an open app.
+class _FirstPage extends StatefulWidget {
+  const _FirstPage({required this.store});
+
+  final JsonStore store;
+
+  @override
+  State<_FirstPage> createState() => _FirstPageState();
+}
+
+class _FirstPageState extends State<_FirstPage> {
+  late final bool _introduce =
+      !OnboardingScreen.wasSeen(widget.store) &&
+      context.read<UserCubit>().state.user == null;
+
+  @override
+  Widget build(BuildContext context) =>
+      _introduce ? OnboardingScreen(store: widget.store) : const Home();
 }

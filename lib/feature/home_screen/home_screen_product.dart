@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/utils/formatters.dart';
+import '../../core/widget/open_page.dart';
 import '../../core/widget/page_body.dart';
 import '../../core/widget/status_message.dart';
 import 'cubit/product_cubit.dart';
@@ -36,7 +37,14 @@ class HomeScreenProduct extends StatelessWidget {
             child:
                 status ??
                 RefreshIndicator(
-                  onRefresh: cubit.refresh,
+                  onRefresh: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    if (await cubit.refresh() || !messenger.mounted) return;
+                    showNotice(
+                      messenger,
+                      'Could not refresh. These are the last products we got.',
+                    );
+                  },
                   child: _Shelves(catalog: catalog),
                 ),
           ),

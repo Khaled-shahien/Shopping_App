@@ -15,18 +15,11 @@ import '../model/bag_line.dart';
 /// Changes show at once. The returned futures answer false, after the bag
 /// went back, when the account refuses the change.
 class CartCubit extends Cubit<List<BagLine>> {
-  CartCubit(this._db, this._store, UserCubit users)
-    : _onPhone = _store
-          .readList<Map<String, dynamic>>(storageKey)
-          .map(BagLine.tryParse)
-          .nonNulls
-          .toList(),
-      super(const []) {
+  CartCubit(this._db, this._store, UserCubit users) : super(const []) {
     _onUser(users.state.user);
     _users = users.stream.map((state) => state.user).listen(_onUser);
   }
 
-  static const storageKey = 'guest.bag';
   static const _sizesKey = 'usualSizes';
 
   /// The most lines that an account can hold (see `firestore.rules`).
@@ -38,26 +31,59 @@ class CartCubit extends Cubit<List<BagLine>> {
 
   UserModel? _user;
 
-  /// The bag from before the sign-in, until the account has it.
-  List<BagLine> _onPhone;
+  /// What is only on this phone: the bag of a guest, or lines that the account
+  /// of [userId] does not have yet.
+  static String keyFor(String? userId) =>
+      userId == null ? 'guest.bag' : 'waiting.bag.$userId';
+
+  List<BagLine> _onPhone(String? userId) => _store
+      .readList<Map<String, dynamic>>(keyFor(userId))
+      .map(BagLine.tryParse)
+      .nonNulls
+      .toList();
+
+  void _keepOnPhone(String? userId, Iterable<BagLine> lines) => unawaited(
+    _store.write(keyFor(userId), [for (final line in lines) line.toMap()]),
+  );
 
   int get count => state.fold(0, (sum, line) => sum + line.quantity);
 
   void _onUser(UserModel? user) {
     final previous = _user;
     _user = user;
-    _show();
-    if (user == null && previous != null) {
-      unawaited(_store.remove(_sizesKey));
-    } else if (user != null && user.id != previous?.id) {
-      unawaited(_moveToAccount(user.id));
+    if (user == null) {
+      if (previous != null) unawaited(_store.remove(_sizesKey));
+      return _show();
     }
+
+    // From here on it belongs to this person and to nobody who signs in later.
+    final guest = _onPhone(null);
+    if (guest.isNotEmpty) {
+      _keepOnPhone(user.id, _merge(_onPhone(user.id), guest));
+      _keepOnPhone(null, const []);
+    }
+    _show();
+    final wasLoaded = previous?.id == user.id && previous!.isLoaded;
+    if (user.isLoaded && !wasLoaded) unawaited(_moveToAccount(user));
   }
 
-  /// The bag of the account and, on top, what is still only on this phone.
+  /// Both lists; the larger quantity counts for a line that is in both.
+  static Iterable<BagLine> _merge(List<BagLine> first, List<BagLine> second) {
+    final lines = {for (final line in first) line.key: line};
+    for (final line in second) {
+      final other = lines[line.key];
+      if (other == null || other.quantity < line.quantity) {
+        lines[line.key] = line;
+      }
+    }
+    return lines.values;
+  }
+
+  /// The bag of the account together with what is still only on this phone.
   void _show() {
     final lines = {
-      for (final line in [...?_user?.bag, ..._onPhone]) line.key: line,
+      for (final line in _merge([...?_user?.bag], _onPhone(_user?.id)))
+        line.key: line,
     };
     // Keeps the lines where they were, so that nothing jumps under a finger.
     emit(
@@ -68,31 +94,39 @@ class CartCubit extends Cubit<List<BagLine>> {
     );
   }
 
-  /// The quantity chosen on this phone wins over the one in the account.
-  Future<void> _moveToAccount(String userId) async {
-    final moving = _onPhone;
-    if (moving.isEmpty) return;
-    try {
-      await _db.changeBag(userId, {for (final line in moving) line.key: line});
-    } catch (_) {
-      return; // It stays on the phone until the next start.
+  /// Gives the account as many lines as it can hold. The others, and all of
+  /// them when it refuses, stay on this phone until the next start.
+  Future<void> _moveToAccount(UserModel user) async {
+    final saved = {for (final line in user.bag) line.key: line};
+    var room = maxLines - saved.length;
+    final moving = [
+      for (final line in _onPhone(user.id))
+        if (saved.containsKey(line.key) || room-- > 0) line,
+    ];
+    final larger = {
+      for (final line in moving)
+        if (line.quantity > (saved[line.key]?.quantity ?? 0)) line.key: line,
+    };
+    if (larger.isNotEmpty) {
+      try {
+        await _db.changeBag(user.id, larger);
+      } catch (_) {
+        return;
+      }
     }
-    _keepOnPhone([
-      for (final line in _onPhone)
-        if (!moving.contains(line)) line,
-    ]);
+    _keepOnPhone(
+      user.id,
+      _onPhone(user.id).where((line) => !moving.contains(line)),
+    );
     if (!isClosed) _show();
   }
 
-  void _keepOnPhone(List<BagLine> lines) {
-    _onPhone = lines;
-    unawaited(
-      _store.write(storageKey, [for (final line in lines) line.toMap()]),
-    );
-  }
+  /// Removes what this phone keeps for a deleted account.
+  Future<void> forget(String userId) => _store.remove(keyFor(userId));
 
   /// Applies [changes] by key; null removes a line.
   Future<bool> _change(Map<String, BagLine?> changes) async {
+    if (changes.isEmpty) return true;
     List<BagLine> apply(List<BagLine> lines) => [
       for (final line in lines)
         if (changes.containsKey(line.key)) ?changes[line.key] else line,
@@ -101,27 +135,36 @@ class CartCubit extends Cubit<List<BagLine>> {
     ];
 
     final user = _user;
-    if (user == null) {
-      _keepOnPhone(apply(_onPhone));
-      emit(List.unmodifiable(_onPhone));
+    if (user == null || !user.isLoaded) {
+      _keepOnPhone(user?.id, apply(_onPhone(user?.id)));
+      _show();
       return true;
     }
 
-    if (_onPhone.any((line) => changes.containsKey(line.key))) {
-      _keepOnPhone([
-        for (final line in _onPhone)
-          if (!changes.containsKey(line.key)) line,
-      ]);
-    }
+    final (waiting, others) = _split(_onPhone(user.id), changes);
+    if (waiting.isNotEmpty) _keepOnPhone(user.id, others);
     emit(List.unmodifiable(apply(state)));
     try {
       await _db.changeBag(user.id, changes);
       return true;
     } catch (_) {
+      if (waiting.isNotEmpty) {
+        final (_, others) = _split(_onPhone(user.id), changes);
+        _keepOnPhone(user.id, [...waiting, ...others]);
+      }
       if (!isClosed) _show();
       return false;
     }
   }
+
+  /// The [lines] that [changes] is about, and the others.
+  static (List<BagLine>, List<BagLine>) _split(
+    List<BagLine> lines,
+    Map<String, BagLine?> changes,
+  ) => (
+    [...lines.where((line) => changes.containsKey(line.key))],
+    [...lines.where((line) => !changes.containsKey(line.key))],
+  );
 
   /// Adds one [product]. Does nothing when the bag cannot take more.
   Future<bool> add(ProductModel product, {String? size}) async {

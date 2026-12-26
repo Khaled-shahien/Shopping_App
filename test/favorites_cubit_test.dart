@@ -96,6 +96,26 @@ void main() {
     });
   });
 
+  test('what the account did not get is not for the next person', () async {
+    db.addAccount('mona@example.com');
+    await favorites.toggle(jacket);
+    await users.signIn('sara@example.com', 'secret-1');
+    db.error = StateError('refused');
+    await pumpEventQueue();
+    db.error = null;
+    await users.signOut();
+    await pumpEventQueue();
+    expect(favorites.state, isEmpty);
+
+    await users.signIn('mona@example.com', 'secret-1');
+    await pumpEventQueue();
+    expect(favorites.state, isEmpty);
+
+    await users.signOut();
+    await signIn();
+    expect(saved(), {'denim-jacket'});
+  });
+
   group('with an account', () {
     setUp(signIn);
 

@@ -19,9 +19,11 @@ class UserCubit extends Cubit<UserState> {
   final FirebaseDataBase _db;
   late final StreamSubscription<UserModel?> _accounts;
   StreamSubscription<UserModel>? _document;
+  Timer? _retry;
 
   void _onAccount(UserModel? account) {
     if (account?.id == state.user?.id) return;
+    _retry?.cancel();
     unawaited(_document?.cancel());
     _document = null;
     emit(UserState(user: account, busy: state.busy));
@@ -34,7 +36,7 @@ class UserCubit extends Cubit<UserState> {
         .listen(
           (user) => emit(UserState(user: user, busy: state.busy)),
           // The account itself is known without its document.
-          onError: (_) {},
+          onError: (_) => _retry = Timer(retryAfter, () => _follow(account)),
         );
   }
 
@@ -71,6 +73,7 @@ class UserCubit extends Cubit<UserState> {
   Future<String?> changeName(String name) async {
     final user = state.user;
     if (user == null) return null;
+    if (!user.isLoaded) return friendlyErrorMessage(noConnection);
     try {
       await _db.changeName(user.id, name);
       return null;
@@ -81,6 +84,7 @@ class UserCubit extends Cubit<UserState> {
 
   @override
   Future<void> close() {
+    _retry?.cancel();
     unawaited(_accounts.cancel());
     unawaited(_document?.cancel());
     return super.close();

@@ -45,8 +45,15 @@ class OrderDetailsScreen extends StatelessWidget {
       showNotice(messenger, 'These products are not in the shop any more.');
       return;
     }
+    final bag = context.read<CartCubit>();
+    final before = bag.count;
+    final adding = bag.addAll(available);
+    if (bag.count == before) {
+      showNotice(messenger, 'Your bag cannot take more of this');
+      return;
+    }
     unawaited(
-      context.read<CartCubit>().addAll(available).then((done) {
+      adding.then((done) {
         if (!done) showNotice(messenger, 'Could not update your bag.');
       }),
     );

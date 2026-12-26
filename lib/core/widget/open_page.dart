@@ -18,7 +18,9 @@ void showNotice(
         content: Text(text),
         // A notice with a button stays open by default. Keep that only for
         // people who use assistive navigation.
-        persist: MediaQuery.accessibleNavigationOf(messenger.context),
+        persist:
+            action != null &&
+            MediaQuery.accessibleNavigationOf(messenger.context),
         action: action == null
             ? null
             : SnackBarAction(label: action, onPressed: onAction!),

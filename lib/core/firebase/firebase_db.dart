@@ -11,6 +11,9 @@ import '../../feature/home_screen/model/product_model.dart';
 /// phone shows its own copy because the server has not answered.
 typedef Catalog = ({List<ProductModel> products, bool fromCache});
 
+/// An error ends a Firestore stream. The cubits listen again after this time.
+const retryAfter = Duration(seconds: 30);
+
 /// The only class that talks to Firebase.
 ///
 /// Firestore keeps a copy on the phone: reads and writes work without a
@@ -102,7 +105,12 @@ class FirebaseDataBase {
     await user.reauthenticateWithCredential(
       EmailAuthProvider.credential(email: user.email!, password: password),
     );
-    await _userDocument(user.uid).delete();
+    // A transaction fails without a connection. A plain delete would wait for
+    // one, and erase the data of an account that was not deleted.
+    await _firestore.runTransaction(
+      (transaction) async => transaction.delete(_userDocument(user.uid)),
+      timeout: const Duration(seconds: 15),
+    );
     await user.delete();
   }
 
@@ -118,13 +126,16 @@ class FirebaseDataBase {
 
   /// Writes only the lines in [changes], so that two phones do not overwrite
   /// each other. Null removes a line.
-  Future<void> changeBag(String userId, Map<String, BagLine?> changes) =>
-      _userDocument(userId).set({
-        'bag': {
-          for (final MapEntry(:key, :value) in changes.entries)
-            key: value?.toMap() ?? FieldValue.delete(),
-        },
-      }, SetOptions(merge: true));
+  Future<void> changeBag(String userId, Map<String, BagLine?> changes) async {
+    // An empty map would replace the whole bag, even with merge.
+    if (changes.isEmpty) return;
+    await _userDocument(userId).set({
+      'bag': {
+        for (final MapEntry(:key, :value) in changes.entries)
+          key: value?.toMap() ?? FieldValue.delete(),
+      },
+    }, SetOptions(merge: true));
+  }
 
   /// The catalog, now and after every change. Starts with the copy on this
   /// phone when there is one.

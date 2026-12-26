@@ -7,6 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widget/open_page.dart';
 import '../../core/widget/page_body.dart';
 import '../../core/widget/status_message.dart';
+import '../authentication/cubit/logic.dart';
 import '../home/cubit/tab_cubit.dart';
 import '../home_screen/cubit/product_cubit.dart';
 import '../home_screen/widget/catalog_status.dart';
@@ -46,6 +47,9 @@ class CartScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final bag = context.watch<CartCubit>().state;
     final catalog = context.watch<ProductCubit>().state;
+    final isLoading = context.select(
+      (UserCubit users) => users.state.isLoading,
+    );
     final theme = Theme.of(context);
     final margin = pageMargin(context, maxWidth: 640);
     final lines = [
@@ -58,7 +62,13 @@ class CartScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Your bag')),
-      body: bag.isEmpty
+      body: bag.isEmpty && isLoading
+          ? const StatusMessage(
+              title: 'Getting your bag',
+              message: 'The first time on a phone, this needs a connection.',
+              isWaiting: true,
+            )
+          : bag.isEmpty
           ? StatusMessage(
               title: 'Your bag is empty',
               message: 'Add something you like and it will wait for you here.',

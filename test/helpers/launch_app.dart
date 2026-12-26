@@ -30,6 +30,7 @@ class LaunchedApp {
     Size size = const Size(390, 844),
     double textScale = 1,
     Brightness brightness = Brightness.light,
+    bool settle = true,
   }) async {
     tester.view
       ..physicalSize = size
@@ -42,7 +43,7 @@ class LaunchedApp {
     // Ends an app that is already open, like closing it on the phone.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(MyApp(database: db, store: store));
-    await tester.pumpAndSettle();
+    settle ? await tester.pumpAndSettle() : await tester.pump();
   }
 }
 

@@ -22,8 +22,18 @@ class ProductCubit extends Cubit<ProductState> {
   final FirebaseDataBase _db;
   StreamSubscription<Catalog>? _catalog;
   Timer? _offline;
+  Timer? _retry;
+
+  /// Completed by the answer to [refresh].
+  Completer<bool>? _answer;
+
+  void _answerWith(bool worked) {
+    _answer?.complete(worked);
+    _answer = null;
+  }
 
   void _listen() {
+    _retry?.cancel();
     unawaited(_catalog?.cancel());
     _catalog = _db.watchProducts().listen(_onCatalog, onError: _onError);
   }
@@ -41,9 +51,13 @@ class ProductCubit extends Cubit<ProductState> {
         offline: catalog.fromCache && state.offline,
       ),
     );
+    if (!catalog.fromCache) _answerWith(true);
   }
 
   void _onError(Object error) {
+    _retry?.cancel();
+    _retry = Timer(retryAfter, _listen);
+    _answerWith(false);
     // Products that are already on the screen are better than a message.
     if (state.products.isNotEmpty) return;
     emit(
@@ -54,14 +68,17 @@ class ProductCubit extends Cubit<ProductState> {
     );
   }
 
-  /// Asks again. Completes with the first answer.
-  Future<void> refresh() async {
+  /// Asks again. Answers false when the shop could not be reached.
+  Future<bool> refresh() {
     if (state.products.isEmpty) {
       emit(state.copyWith(status: CatalogStatus.loading));
     }
-    final answer = stream.first.then<void>((_) {}, onError: (_) {});
+    final answer = _answer ??= Completer<bool>();
     _listen();
-    await answer.timeout(const Duration(seconds: 8), onTimeout: () {});
+    return answer.future.timeout(
+      const Duration(seconds: 8),
+      onTimeout: () => false,
+    );
   }
 
   void show(ProductFilter filter) => emit(state.copyWith(filter: filter));
@@ -76,6 +93,8 @@ class ProductCubit extends Cubit<ProductState> {
   @override
   Future<void> close() {
     _offline?.cancel();
+    _retry?.cancel();
+    _answerWith(false);
     unawaited(_catalog?.cancel());
     return super.close();
   }

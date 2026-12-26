@@ -12,6 +12,7 @@ class UserModel {
     required this.email,
     this.favorites = const {},
     this.bag = const [],
+    this.isLoaded = false,
   });
 
   /// What Firebase Authentication knows ([account]) together with [document].
@@ -33,6 +34,7 @@ class UserModel {
           ...bag.values.map(BagLine.tryParse).nonNulls.toList()
             ..sort((a, b) => a.key.compareTo(b.key)),
       ],
+      isLoaded: true,
     );
   }
 
@@ -43,4 +45,9 @@ class UserModel {
   /// Product ids. The first versions of the app stored product names.
   final Set<String> favorites;
   final List<BagLine> bag;
+
+  /// False while only the account is known and its document is on its way.
+  /// Nothing may be written before that: Firestore would show the written part
+  /// as if it were the whole document.
+  final bool isLoaded;
 }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/widget/page_body.dart';
 import '../../core/widget/status_message.dart';
+import '../authentication/cubit/logic.dart';
 import '../home/cubit/tab_cubit.dart';
 import '../home_screen/cubit/product_cubit.dart';
 import '../home_screen/widget/catalog_status.dart';
@@ -24,6 +25,9 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
   Widget build(BuildContext context) {
     final catalog = context.watch<ProductCubit>().state;
     final favorites = context.watch<FavoritesCubit>();
+    final isLoading = context.select(
+      (UserCubit users) => users.state.isLoading,
+    );
 
     final all = catalog.products.where(favorites.isFavorite).toList();
     final categories = [
@@ -38,7 +42,13 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Favorites')),
-      body: favorites.state.isEmpty
+      body: favorites.state.isEmpty && isLoading
+          ? const StatusMessage(
+              title: 'Getting your favorites',
+              message: 'The first time on a phone, this needs a connection.',
+              isWaiting: true,
+            )
+          : favorites.state.isEmpty
           ? StatusMessage(
               title: 'No favorites yet',
               message: 'Tap the heart on a product to keep it here.',

@@ -8,6 +8,8 @@ import '../../../core/widget/open_page.dart';
 import '../../authentication/cubit/logic.dart';
 import '../../authentication/models/user_model.dart';
 import '../../authentication/widget/custom_text_field.dart';
+import '../../cart/cubit/cart_cubit.dart';
+import '../../favorite_screen/cubit/favorites_cubit.dart';
 import '../../orders/cubit/orders_cubit.dart';
 
 class ChangeNameDialog extends StatefulWidget {
@@ -92,13 +94,18 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
   Future<void> _delete() async {
     if (_busy || !_formKey.currentState!.validate()) return;
     final messenger = ScaffoldMessenger.of(context);
-    final orders = context.read<OrdersCubit>();
+    final id = widget.user.id;
+    final forget = [
+      context.read<OrdersCubit>().forget,
+      context.read<CartCubit>().forget,
+      context.read<FavoritesCubit>().forget,
+    ];
     setState(() {
       _busy = true;
       _error = null;
     });
     final error = await context.read<UserCubit>().deleteAccount(_password.text);
-    if (error == null) await orders.forget(widget.user.id);
+    if (error == null) await [for (final part in forget) part(id)].wait;
     if (!mounted) return;
     if (error != null) {
       setState(() {
@@ -125,8 +132,9 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'This deletes your account with its favorites, bag and orders. '
-                'It cannot be undone. Enter your password to go on.',
+                'This deletes your account with its favorites and bag, and its '
+                'orders on this phone. It cannot be undone. Enter your '
+                'password to go on.',
               ),
               const SizedBox(height: 8),
               CustomTextField(

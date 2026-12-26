@@ -12,6 +12,7 @@ class StatusMessage extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.isWaiting = false,
   });
 
   final IconData? icon;
@@ -19,6 +20,9 @@ class StatusMessage extends StatelessWidget {
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Shows that something is on its way.
+  final bool isWaiting;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +53,10 @@ class StatusMessage extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (isWaiting) ...[
+                const SizedBox(height: 24),
+                const CircularProgressIndicator(),
+              ],
               if (actionLabel != null) ...[
                 const SizedBox(height: 24),
                 FilledButton(onPressed: onAction, child: Text(actionLabel!)),

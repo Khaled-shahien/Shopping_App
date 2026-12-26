@@ -9,5 +9,8 @@ class UserState {
   /// True while a request about the account is on its way.
   final bool busy;
 
+  /// True until the favorites and the bag of the account are known.
+  bool get isLoading => user != null && !user!.isLoaded;
+
   UserState withBusy(bool busy) => UserState(user: user, busy: busy);
 }
