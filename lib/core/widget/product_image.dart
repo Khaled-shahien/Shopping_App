@@ -28,12 +28,8 @@ class ProductImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tile = ShopColors.of(context).photo;
-    final icon = Center(
-      child: Icon(
-        Icons.checkroom_outlined,
-        size: iconSize,
-        color: Colors.black45,
-      ),
+    Widget icon(Color color) => Center(
+      child: Icon(Icons.checkroom_outlined, size: iconSize, color: color),
     );
     return Semantics(
       image: label.isNotEmpty,
@@ -58,8 +54,8 @@ class ProductImage extends StatelessWidget {
                       fadeInDuration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
                           : const Duration(milliseconds: 250),
-                      placeholder: (_, _) => const SizedBox.expand(),
-                      errorWidget: (_, _, _) => icon,
+                      placeholder: (_, _) => icon(Colors.black12),
+                      errorWidget: (_, _, _) => icon(Colors.black45),
                     ),
                   ),
           ),
