@@ -1,222 +1,369 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shopping_app/core/routes/app_routes.dart';
-import 'package:shopping_app/core/theme/app_theme.dart';
-import 'package:shopping_app/feature/authentication/cubit/logic.dart';
-import 'package:shopping_app/feature/authentication/login_screen/login_screen.dart';
-import 'package:shopping_app/feature/authentication/signup_screen/signup_screen.dart';
-import 'package:shopping_app/feature/cart/cubit/cart_cubit.dart';
-import 'package:shopping_app/feature/favorite_screen/cubit/favorites_cubit.dart';
-import 'package:shopping_app/feature/home_screen/cubit/product_cubit.dart';
+import 'package:shopping_app/feature/cart/cart_screen.dart';
+import 'package:shopping_app/feature/home/cubit/tab_cubit.dart';
+import 'package:shopping_app/feature/onboarding_screen/onboarding_screen.dart';
 import 'package:shopping_app/feature/onboarding_screen/widget/custom_slider_image.dart';
-import 'package:shopping_app/feature/orders/cubit/orders_cubit.dart';
+import 'package:shopping_app/feature/show_product_details/photo_screen.dart';
 
-import 'helpers/fake_firebase_database.dart';
+import 'helpers/builders.dart';
+import 'helpers/launch_app.dart';
 
 void main() {
-  late FakeFirebaseDataBase db;
+  group('the first start', () {
+    testWidgets('shows the introduction once', (tester) async {
+      final app = LaunchedApp(introductionSeen: false);
+      await app.open(tester);
+      expect(find.byType(OnboardingScreen), findsOneWidget);
 
-  setUp(() async {
-    db = FakeFirebaseDataBase(
-      products: [
-        product('Denim Jacket', price: 59.99),
-        product('Sneakers', price: 79.99, category: 'Shoes'),
-        product('Gold Watch', price: 250, category: 'Watches'),
-      ],
-    );
-    await db.signUp(
-      name: 'Sara',
-      email: 'sara@example.com',
-      password: 'secret-1',
-    );
+      await tester.tapAndSettle(find.text('Start shopping'));
+      expect(find.text('Find your best style'), findsOneWidget);
+
+      await app.open(tester);
+      expect(find.byType(OnboardingScreen), findsNothing);
+      expect(find.text('4 pieces from \$42.99'), findsOneWidget);
+    });
+
+    testWidgets('leads to the sign-in and from there to the shop', (
+      tester,
+    ) async {
+      await LaunchedApp(introductionSeen: false).open(tester);
+      await tester.tapAndSettle(find.text('I have an account'));
+      await tester.signIn();
+
+      expect(find.text('You are signed in.'), findsOneWidget);
+      expect(find.text('Find your best style'), findsOneWidget);
+    });
+
+    testWidgets('is skipped for somebody who is signed in', (tester) async {
+      final app = LaunchedApp(introductionSeen: false);
+      await app.db.signIn('sara@example.com', 'secret-1');
+      app.db.offline = true;
+      await app.open(tester);
+
+      expect(find.text('Find your best style'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.textContaining('No connection.'), findsOneWidget);
+    });
   });
 
-  Future<void> pumpApp(WidgetTester tester, {double textScale = 1}) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = textScale;
-    addTearDown(tester.view.reset);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  testWidgets('somebody without an account buys, and finds everything again '
+      'after a restart', (tester) async {
+    final app = LaunchedApp();
+    await app.open(tester);
 
-    await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider(create: (_) => UserCubit(db)),
-          BlocProvider(create: (_) => ProductCubit(firebaseDataBase: db)),
-          BlocProvider(create: (_) => FavoritesCubit(db)),
-          BlocProvider(create: (_) => CartCubit()),
-          BlocProvider(create: (_) => OrdersCubit()),
-        ],
-        child: MaterialApp(
-          theme: buildAppTheme(),
-          home: const LoginScreen(),
-          routes: {
-            AppRoutes.login: (_) => const LoginScreen(),
-            AppRoutes.signup: (_) => const SignupScreen(),
-          },
-        ),
-      ),
-    );
-  }
+    await tester.tapAndSettle(find.text('Sneakers'));
+    await tester.tapAndSettle(find.text('Add to bag'));
+    expect(find.text('Please choose a size first.'), findsOneWidget);
+    expect(find.byTooltip('Bag'), findsOneWidget);
 
-  Future<void> signIn(
-    WidgetTester tester, {
-    String password = 'secret-1',
-  }) async {
-    await tester.enterText(
-      find.byType(TextFormField).first,
-      'sara@example.com',
-    );
-    await tester.enterText(find.byType(TextFormField).last, password);
-    await tester.ensureVisible(find.text('Login'));
-    await tester.tap(find.text('Login'));
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('login validates the form', (tester) async {
-    await pumpApp(tester);
-    await tester.enterText(find.byType(TextFormField).first, 'not-an-email');
-    await tester.ensureVisible(find.text('Login'));
-    await tester.tap(find.text('Login'));
-    await tester.pump();
-
-    expect(find.text('Please enter a valid email'), findsOneWidget);
-    expect(find.text('Please enter your password'), findsOneWidget);
-  });
-
-  testWidgets('a wrong password shows a message', (tester) async {
-    await pumpApp(tester);
-    await signIn(tester, password: 'wrong-1');
-
-    expect(find.text('The email or password is incorrect.'), findsOneWidget);
-    expect(find.byType(LoginScreen), findsOneWidget);
-  });
-
-  testWidgets('a favorite from the grid appears in the favorites tab', (
-    tester,
-  ) async {
-    await pumpApp(tester);
-    await signIn(tester);
-
-    await tester.tap(find.byTooltip('Add Denim Jacket to favorites'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Favorites'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Denim Jacket'), findsOneWidget);
-    expect(find.text('Sneakers'), findsNothing);
-  });
-
-  testWidgets('bag, demo order, updates and sign out', (tester) async {
-    await pumpApp(tester);
-    await signIn(tester);
-
-    await tester.tap(find.text('Sneakers'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('42'));
-    await tester.tap(find.text('Add to bag'));
-    await tester.pumpAndSettle();
+    await tester.tapAndSettle(find.text('42'));
+    expect(find.text('Please choose a size first.'), findsNothing);
+    await tester.tapAndSettle(find.text('Add to bag'));
     expect(find.text('Sneakers added to your bag'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.text('Sneakers added to your bag'), findsNothing);
-    await tester.tap(find.byTooltip('Shopping bag, 1 items'));
-    await tester.pumpAndSettle();
-    expect(find.text('Size: 42'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Increase quantity'));
-    await tester.pump();
+    await app.open(tester);
+    expect(find.text('Seen recently'), findsOneWidget);
+    await tester.tapAndSettle(tab('Bag'));
+    expect(find.text('Size 42'), findsOneWidget);
+    await tester.tapAndSettle(find.byTooltip('One more Sneakers'));
     expect(find.text(r'$159.98'), findsNWidgets(2));
+    expect(find.text(r'$79.99 each'), findsOneWidget);
 
-    await tester.tap(find.text('Place demo order'));
-    await tester.pumpAndSettle();
-    expect(find.text('Order #1 placed'), findsOneWidget);
-    expect(find.textContaining('Nothing was charged'), findsOneWidget);
+    await tester.tapAndSettle(find.text('Place demo order'));
+    expect(find.text('Thank you! Your order is placed.'), findsOneWidget);
+    expect(find.textContaining('nothing was charged'), findsOneWidget);
+    await tester.tapAndSettle(find.text('Continue shopping'));
+    expect(find.text('Find your best style'), findsOneWidget);
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Updates'));
-    await tester.pumpAndSettle();
-    expect(find.text('Order #1 placed'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Profile'));
-    await tester.pumpAndSettle();
-    expect(find.text('sara@example.com'), findsOneWidget);
-    await tester.tap(find.text('Sign out'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
-    await tester.pumpAndSettle();
-    expect(find.byType(LoginScreen), findsOneWidget);
+    await app.open(tester);
+    await tester.openTabNamed(HomeTab.bag);
+    expect(find.text('Your bag is empty'), findsOneWidget);
+    await tester.openTabNamed(HomeTab.account);
+    await tester.tapAndSettle(find.text('Orders'));
+    await tester.tapAndSettle(find.text('Order #1'));
+    await tester.tapAndSettle(find.text('Buy again'));
+    await tester.tapAndSettle(find.text('View bag'));
+    expect(find.text('Size 42'), findsOneWidget);
   });
 
-  testWidgets('a failed catalog can be retried', (tester) async {
-    await pumpApp(tester);
-    final cubit = tester.element(find.byType(LoginScreen)).read<ProductCubit>();
-    await signIn(tester);
-
-    db.error = FirebaseException(plugin: 'firestore', code: 'unavailable');
-    await cubit.getProducts();
+  testWidgets('signing in keeps the bag, and signing out clears the phone', (
+    tester,
+  ) async {
+    final app = LaunchedApp();
+    await app.open(tester);
+    await tester.tapAndSettle(find.byTooltip('Add Gold Watch to favorites'));
+    await tester.tapAndSettle(find.text('Gold Watch'));
+    await tester.tapAndSettle(find.text('Add to bag'));
+    await tester.pageBack();
     await tester.pumpAndSettle();
+
+    await tester.openTabNamed(HomeTab.account);
+    await tester.tapAndSettle(find.text('Sign in'));
+    expect(find.textContaining('come with you'), findsOneWidget);
+    await tester.signIn(password: 'wrong-1');
+    expect(find.text('The email or password is incorrect.'), findsOneWidget);
+    await tester.signIn();
+    expect(find.text('sara@example.com'), findsOneWidget);
+    expect(app.db.users['uid-1']!.bag, [line('gold-watch')]);
+    expect(app.db.users['uid-1']!.favorites, {'gold-watch'});
+
+    await tester.tapAndSettle(find.byTooltip('Change name'));
+    await tester.enterText(find.byType(TextFormField), 'Sara Ali');
+    await tester.tapAndSettle(find.text('Save'));
+    expect(find.text('Sara Ali'), findsOneWidget);
+
+    await tester.tapAndSettle(find.text('Sign out'));
+    await tester.tapAndSettle(find.widgetWithText(TextButton, 'Sign out'));
+    expect(find.text('Take your bag with you'), findsOneWidget);
+    await tester.openTabNamed(HomeTab.bag);
+    expect(find.text('Your bag is empty'), findsOneWidget);
+    await tester.openTabNamed(HomeTab.favorites);
+    expect(find.text('No favorites yet'), findsOneWidget);
+  });
+
+  testWidgets('two quick taps on the button are one request', (tester) async {
+    final app = LaunchedApp();
+    await app.open(tester);
+    await tester.openTabNamed(HomeTab.account);
+    await tester.tapAndSettle(find.text('Sign in'));
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'sara@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).last, 'wrong-1');
+    app.db.delay = const Duration(milliseconds: 300);
+    final button = find.widgetWithText(FilledButton, 'Sign in');
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(app.db.calls, ['signIn']);
+    expect(find.text('You are signed in.'), findsNothing);
+    expect(find.text('The email or password is incorrect.'), findsOneWidget);
+  });
+
+  testWidgets('a full line of the bag says so', (tester) async {
+    final app = LaunchedApp();
+    app.store.values['guest.bag'] =
+        '[{"productId":"gold-watch","quantity":10}]';
+    await app.open(tester);
+    await tester.openProduct('Gold Watch');
+    await tester.tapAndSettle(find.text('Add to bag'));
+
+    expect(find.text('Your bag cannot take more of this'), findsOneWidget);
+  });
+
+  testWidgets('a new account starts signed in', (tester) async {
+    final app = LaunchedApp();
+    await app.open(tester);
+    await tester.openTabNamed(HomeTab.account);
+    await tester.tapAndSettle(find.text('Create account'));
+    await tester.tapAndSettle(
+      find.widgetWithText(FilledButton, 'Create account'),
+    );
+    expect(find.text('Please enter your name'), findsOneWidget);
+    expect(find.text('Please enter your email'), findsOneWidget);
+    expect(find.text('Please enter your password'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Mona Ali');
+    await tester.enterText(find.byType(TextFormField).at(1), 'mona@e.com');
+    await tester.enterText(find.byType(TextFormField).at(2), 'secret-2');
+    await tester.tapAndSettle(
+      find.widgetWithText(FilledButton, 'Create account'),
+    );
+    expect(find.text('Mona Ali'), findsOneWidget);
+    expect(find.text('MA'), findsOneWidget);
+  });
+
+  testWidgets('an account can be deleted with its password', (tester) async {
+    final app = LaunchedApp();
+    await app.db.signIn('sara@example.com', 'secret-1');
+    await app.open(tester);
+    await tester.openTabNamed(HomeTab.account);
+
+    await tester.tapAndSettle(find.text('Delete account'));
+    await tester.enterText(find.byType(TextFormField), 'wrong-1');
+    await tester.tapAndSettle(find.text('Delete account').last);
+    expect(find.text('The email or password is incorrect.'), findsOneWidget);
+    expect(app.db.users, isNotEmpty);
+
+    await tester.enterText(find.byType(TextFormField), 'secret-1');
+    await tester.tapAndSettle(find.text('Delete account').last);
+    expect(find.text('Your account is deleted.'), findsOneWidget);
+    expect(find.text('Take your bag with you'), findsOneWidget);
+    expect(app.db.users, isEmpty);
+  });
+
+  testWidgets('a favorite can be removed and brought back', (tester) async {
+    await LaunchedApp().open(tester);
+    await tester.tapAndSettle(find.byTooltip('Add Denim Jacket to favorites'));
+    await tester.tapAndSettle(find.byTooltip('Add Sneakers to favorites'));
+    await tester.tapAndSettle(tab('Favorites'));
+    expect(find.text('Denim Jacket'), findsOneWidget);
+    expect(find.text('Gold Watch'), findsNothing);
+
+    await tester.tapAndSettle(find.widgetWithText(ChoiceChip, 'Shoes'));
+    expect(find.text('Denim Jacket'), findsNothing);
+    await tester.tapAndSettle(find.byTooltip('Remove Sneakers from favorites'));
+    expect(find.text('Sneakers'), findsNothing);
+    expect(find.text('Denim Jacket'), findsOneWidget);
+
+    await tester.tapAndSettle(find.text('Undo'));
+    expect(find.text('Sneakers'), findsOneWidget);
+  });
+
+  testWidgets('a bag line can be removed, brought back and moved', (
+    tester,
+  ) async {
+    final app = LaunchedApp();
+    app.store.values['guest.bag'] =
+        '[{"productId":"denim-jacket","size":"M","quantity":2},'
+        '{"productId":"gone","quantity":1}]';
+    await app.open(tester);
+    await tester.tapAndSettle(tab('Bag'));
+    expect(find.text('No longer in the shop'), findsOneWidget);
+    expect(find.text(r'$119.98'), findsNWidgets(2));
+
+    await tester.tapAndSettle(find.byTooltip('Remove the product'));
+    expect(find.text('No longer in the shop'), findsNothing);
+
+    await tester.tapAndSettle(find.byTooltip('One less Denim Jacket'));
+    await tester.tapAndSettle(find.byTooltip('Remove Denim Jacket'));
+    expect(find.text('Your bag is empty'), findsOneWidget);
+    await tester.tapAndSettle(find.text('Undo'));
+    expect(find.text('Size M'), findsOneWidget);
+
+    await tester.tapAndSettle(find.byTooltip('Move Denim Jacket to favorites'));
+    expect(find.text('Your bag is empty'), findsOneWidget);
+    await tester.tapAndSettle(tab('Favorites'));
+    expect(find.text('Denim Jacket'), findsOneWidget);
+    await tester.tapAndSettle(find.text('Undo'));
+    expect(find.text('No favorites yet'), findsOneWidget);
+    await tester.tapAndSettle(tab('Bag'));
+    expect(find.text('Size M'), findsOneWidget);
+  });
+
+  testWidgets('the last size is chosen the next time, and says so', (
+    tester,
+  ) async {
+    await LaunchedApp().open(tester);
+    await tester.tapAndSettle(find.text('Denim Jacket'));
+    await tester.tapAndSettle(find.text('L'));
+    await tester.tapAndSettle(find.text('Add to bag'));
+    // From "You may also like" to the other product.
+    await tester.tapAndSettle(find.text('Plaid Shirt'));
+    expect(find.text('Size: L, like last time'), findsOneWidget);
+  });
+
+  testWidgets('the photo opens on the whole screen', (tester) async {
+    await LaunchedApp().open(tester);
+    await tester.tapAndSettle(find.text('Gold Watch'));
+    await tester.tapAndSettle(
+      find.bySemanticsLabel('Photo of Gold Watch, opens full screen'),
+    );
+    expect(find.byType(PhotoScreen), findsOneWidget);
+    await tester.tapAndSettle(find.byType(CloseButton));
+    expect(find.byType(PhotoScreen), findsNothing);
+  });
+
+  group('looking for something', () {
+    testWidgets('a search that finds nothing can be cleared', (tester) async {
+      await LaunchedApp().open(tester);
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('No product matches "zzz".'), findsOneWidget);
+
+      await tester.tapAndSettle(find.text('Show everything'));
+      expect(find.text('Denim Jacket'), findsOneWidget);
+      expect(find.text('zzz'), findsNothing);
+    });
+
+    testWidgets('a category and a sheet with order and price', (tester) async {
+      await LaunchedApp().open(tester);
+      await tester.tapAndSettle(find.text('Clothes'));
+      expect(find.text('2 products'), findsOneWidget);
+      expect(find.text('Sneakers'), findsNothing);
+
+      await tester.tapAndSettle(find.byTooltip('Sort and price'));
+      expect(find.text(r'Price: $0 to $250'), findsOneWidget);
+      await tester.tapAndSettle(find.text('Price: low to high'));
+      await tester.tapAndSettle(find.text('Show 2 products'));
+      expect(
+        tester.getTopLeft(find.text('Plaid Shirt')).dx,
+        lessThan(tester.getTopLeft(find.text('Denim Jacket')).dx),
+      );
+
+      await tester.tapAndSettle(find.byTooltip('Sort and price, in use'));
+      await tester.tapAndSettle(find.text('Reset'));
+      expect(find.byTooltip('Sort and price'), findsOneWidget);
+      expect(find.text('2 products'), findsOneWidget);
+    });
+  });
+
+  testWidgets('without products there is a way to try again', (tester) async {
+    final app = LaunchedApp();
+    app.db.error = FirebaseException(plugin: 'db', code: 'unavailable');
+    await app.open(tester);
     expect(find.textContaining('Check your internet'), findsOneWidget);
 
-    db.error = null;
-    await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
+    app.db.error = null;
+    await tester.tapAndSettle(find.text('Try again'));
     expect(find.text('Denim Jacket'), findsOneWidget);
   });
 
-  testWidgets('an empty search can be cleared', (tester) async {
-    await pumpApp(tester);
-    await signIn(tester);
-
-    await tester.enterText(find.byType(TextField), 'zzz');
-    await tester.pumpAndSettle();
-    expect(find.text('No products found'), findsOneWidget);
-
-    await tester.tap(find.text('Clear filters'));
-    await tester.pumpAndSettle();
-    expect(find.text('Denim Jacket'), findsOneWidget);
-    expect(find.text('zzz'), findsNothing);
-  });
-
-  testWidgets('the default price filter keeps the dearest product', (
+  testWidgets('a change that the account refuses is taken back', (
     tester,
   ) async {
-    await pumpApp(tester);
-    await signIn(tester);
+    final app = LaunchedApp();
+    await app.db.signIn('sara@example.com', 'secret-1');
+    await app.open(tester);
+    app.db.error = StateError('refused');
+    await tester.tapAndSettle(find.byTooltip('Add Denim Jacket to favorites'));
 
-    await tester.tap(find.byTooltip('Filter products'));
-    await tester.pumpAndSettle();
-    expect(find.text(r'Max price: $250'), findsOneWidget);
-    await tester.tap(find.text('Apply filters'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Gold Watch'), findsOneWidget);
+    expect(find.text('Could not update your favorites.'), findsOneWidget);
+    expect(find.byTooltip('Add Denim Jacket to favorites'), findsOneWidget);
   });
 
-  testWidgets('main screens fit at double text size', (tester) async {
-    await pumpApp(tester, textScale: 2);
-    await signIn(tester);
-    expect(tester.takeException(), isNull);
-
-    await tester.tap(find.byTooltip('Shopping bag'));
-    await tester.pumpAndSettle();
+  testWidgets('Back returns to the shop before it leaves the app', (
+    tester,
+  ) async {
+    await LaunchedApp().open(tester);
+    await tester.tapAndSettle(tab('Bag'));
     expect(find.text('Your bag is empty'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CartScreen), findsNothing);
+    expect(find.text('Find your best style'), findsOneWidget);
   });
 
-  testWidgets('the onboarding carousel loops past the last photo', (
-    tester,
-  ) async {
+  testWidgets('the theme can be chosen and is remembered', (tester) async {
+    final app = LaunchedApp();
+    await app.open(tester);
+    await tester.openTabNamed(HomeTab.account);
+    await tester.tapAndSettle(find.text('Appearance'));
+    await tester.tapAndSettle(find.text('Dark'));
+    Brightness brightness() =>
+        Theme.of(tester.element(find.byType(NavigationBar))).brightness;
+    expect(brightness(), Brightness.dark);
+
+    await app.open(tester);
+    expect(brightness(), Brightness.dark);
+  });
+
+  testWidgets('the carousel goes on past the last photo', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: CustomSliderImage())),
     );
     for (var i = 0; i < 8; i++) {
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 4));
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pump();
     }

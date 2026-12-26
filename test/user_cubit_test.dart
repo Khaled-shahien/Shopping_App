@@ -1,148 +1,114 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shopping_app/feature/authentication/cubit/logic.dart';
-import 'package:shopping_app/feature/authentication/cubit/states.dart';
 
-import 'helpers/fake_firebase_database.dart';
-
-Future<List<UserState>> record(
-  UserCubit cubit,
-  Future<void> Function() action,
-) async {
-  final states = <UserState>[];
-  final sub = cubit.stream.listen(states.add);
-  await action();
-  await Future<void>.delayed(Duration.zero);
-  await sub.cancel();
-  return states;
-}
+import '../tool/memory_database.dart';
 
 void main() {
-  late FakeFirebaseDataBase db;
-  late UserCubit cubit;
+  late MemoryDatabase db;
+  late UserCubit users;
 
   setUp(() {
-    db = FakeFirebaseDataBase();
-    cubit = UserCubit(db);
+    db = MemoryDatabase()..addAccount('sara@example.com', favorites: {'p1'});
+    users = UserCubit(db);
   });
 
-  tearDown(() => cubit.close());
+  tearDown(() => users.close());
 
-  test('starts in the initial state', () {
-    expect(cubit.state, isA<UserInitial>());
+  test('starts without an account', () {
+    expect(users.state.user, isNull);
+    expect(users.state.busy, isFalse);
   });
 
-  test('signUp emits loading then the new user', () async {
-    final states = await record(
-      cubit,
-      () => cubit.signUp('Sara', 'sara@example.com', 'secret-1'),
-    );
+  test('sign-up signs in with the new name', () async {
+    expect(await users.signUp('Mona', 'mona@example.com', 'secret-1'), isNull);
+    await pumpEventQueue();
 
-    expect(states, [isA<UserLoading>(), isA<UserSuccess>()]);
-    final user = (states.last as UserSuccess).user;
-    expect(user.name, 'Sara');
-    expect(user.email, 'sara@example.com');
-    expect(user.favList, isEmpty);
-    expect(user.toMap().containsKey('password'), isFalse);
+    expect(users.state.user!.name, 'Mona');
+    expect(users.state.busy, isFalse);
   });
 
-  test('signUp reports a failure as an error state', () async {
-    db.error = FirebaseException(plugin: 'auth', code: 'email-already-in-use');
+  test('sign-in brings what the account keeps', () async {
+    expect(await users.signIn('sara@example.com', 'secret-1'), isNull);
+    await pumpEventQueue();
 
-    final states = await record(
-      cubit,
-      () => cubit.signUp('Sara', 'sara@example.com', 'secret-1'),
-    );
+    expect(users.state.user!.favorites, {'p1'});
+  });
 
-    expect(states.last, isA<UserError>());
+  test('a failure becomes a message and changes nothing', () async {
     expect(
-      (states.last as UserError).message,
-      'An account with this email already exists.',
-    );
-  });
-
-  test('signIn succeeds with the right password', () async {
-    await cubit.signUp('Sara', 'sara@example.com', 'secret-1');
-
-    final states = await record(
-      cubit,
-      () => cubit.signIn('sara@example.com', 'secret-1'),
-    );
-
-    expect(states, [isA<UserLoading>(), isA<UserSuccess>()]);
-    expect((states.last as UserSuccess).user.email, 'sara@example.com');
-  });
-
-  test('signIn emits an error with the wrong password', () async {
-    await cubit.signUp('Sara', 'sara@example.com', 'secret-1');
-
-    final states = await record(
-      cubit,
-      () => cubit.signIn('sara@example.com', 'nope'),
-    );
-
-    expect(
-      (states.last as UserError).message,
+      await users.signIn('sara@example.com', 'nope'),
       'The email or password is incorrect.',
     );
-  });
-
-  test('updateFavList stores and emits the new favorites', () async {
-    await cubit.signUp('Sara', 'sara@example.com', 'secret-1');
-    final user = (cubit.state as UserSuccess).user;
-
-    final states = await record(
-      cubit,
-      () => cubit.updateFavList(user, ['p1', 'p2']),
+    expect(
+      await users.signUp('Sara', 'sara@example.com', 'secret-1'),
+      'An account with this email already exists.',
     );
-
-    expect(states, [isA<UserLoading>(), isA<UserSuccess>()]);
-    final updated = (states.last as UserSuccess).user;
-    expect(updated.favList, ['p1', 'p2']);
-    expect(updated.id, user.id);
-    expect(db.users[user.id]!.favList, ['p1', 'p2']);
-  });
-
-  test('updateFavList emits an error when saving fails', () async {
-    await cubit.signUp('Sara', 'sara@example.com', 'secret-1');
-    final user = (cubit.state as UserSuccess).user;
-    db.error = StateError('permission-denied');
-
-    final states = await record(cubit, () => cubit.updateFavList(user, ['p1']));
-
-    expect(states.last, isA<UserError>());
-  });
-
-  test('restoreSession emits the saved user', () async {
-    await db.signUp(name: 'Sara', email: 's@example.com', password: 'secret-1');
-
-    expect(await cubit.restoreSession(), isTrue);
-    expect((cubit.state as UserSuccess).user.name, 'Sara');
-  });
-
-  test('restoreSession is false when signed out or offline', () async {
-    expect(await cubit.restoreSession(), isFalse);
-
-    db.error = StateError('offline');
-    expect(await cubit.restoreSession(), isFalse);
-    expect(cubit.state, isA<UserInitial>());
-  });
-
-  test('sendPasswordReset returns null or a message', () async {
-    expect(await cubit.sendPasswordReset('sara@example.com'), isNull);
-    expect(db.calls, contains('sendPasswordReset:sara@example.com'));
-
     db.error = FirebaseException(plugin: 'auth', code: 'too-many-requests');
     expect(
-      await cubit.sendPasswordReset('sara@example.com'),
+      await users.sendPasswordReset('sara@example.com'),
       contains('Too many attempts'),
     );
+    expect(users.state.user, isNull);
+    expect(users.state.busy, isFalse);
   });
 
-  test('signOut emits logged out', () async {
-    final states = await record(cubit, cubit.signOut);
+  test('is busy during a request and takes no second one', () async {
+    final first = users.signIn('sara@example.com', 'secret-1');
+    expect(users.state.busy, isTrue);
+    await users.signIn('sara@example.com', 'secret-1');
+    await first;
 
-    expect(states, [isA<UserLoading>(), isA<UserLoggedOut>()]);
-    expect(db.calls, contains('signOut'));
+    expect(db.calls, ['signIn']);
+  });
+
+  test('a restart without a connection keeps the account', () async {
+    await users.signIn('sara@example.com', 'secret-1');
+    await users.close();
+    db.offline = true;
+
+    users = UserCubit(db);
+    expect(users.state.user!.email, 'sara@example.com');
+    await pumpEventQueue();
+    expect(users.state.user!.favorites, {'p1'});
+  });
+
+  test('a new name shows at once, also without a connection', () async {
+    await users.signIn('sara@example.com', 'secret-1');
+    await pumpEventQueue();
+    db.offline = true;
+    users.changeName('Sara Ali').ignore();
+    await pumpEventQueue();
+
+    expect(users.state.user!.name, 'Sara Ali');
+  });
+
+  test('signing out forgets the account', () async {
+    await users.signIn('sara@example.com', 'secret-1');
+    expect(await users.signOut(), isNull);
+    await pumpEventQueue();
+
+    expect(users.state.user, isNull);
+  });
+
+  test('deleting the account needs the password', () async {
+    await users.signIn('sara@example.com', 'secret-1');
+    expect(
+      await users.deleteAccount('nope'),
+      'The email or password is incorrect.',
+    );
+    expect(db.users, hasLength(1));
+
+    expect(await users.deleteAccount('secret-1'), isNull);
+    await pumpEventQueue();
+    expect(db.users, isEmpty);
+    expect(users.state.user, isNull);
+  });
+
+  test('closing during a request is safe', () async {
+    final request = users.signIn('sara@example.com', 'secret-1');
+    await users.close();
+
+    expect(await request, isNull);
   });
 }
