@@ -1,96 +1,110 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:shopping_app/core/routes/app_routes.dart';
-import 'package:shopping_app/feature/onboarding_screen/widget/custom_slider_image.dart';
-import '../../core/widget/button_1.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/storage/json_store.dart';
+import '../authentication/login_screen/login_screen.dart';
+import '../home/home.dart';
+import 'widget/custom_slider_image.dart';
+
+/// The first page, shown once.
 class OnboardingScreen extends StatelessWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({super.key, required this.store});
+
+  static const storageKey = 'onboarding.seen';
+
+  static bool wasSeen(JsonStore store) => store.read(storageKey) == true;
+
+  final JsonStore store;
+
+  void _enter(BuildContext context, {bool signIn = false}) {
+    unawaited(store.write(storageKey, true));
+    final navigator = Navigator.of(context);
+    unawaited(
+      navigator.pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const Home()),
+      ),
+    );
+    if (signIn) {
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.only(bottom: 16),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: screenWidth * 0.15,
-            vertical: 12,
-          ),
-          // Keeps the bar as tall as the button instead of the whole screen.
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Button1(
-                text: 'Get Started',
-                onTab: () {
-                  Navigator.pushReplacementNamed(context, AppRoutes.login);
-                },
+    final theme = Theme.of(context);
+    final height = MediaQuery.sizeOf(context).height;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: theme.appBarTheme.systemOverlayStyle!,
+      child: Scaffold(
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilledButton(
+                    onPressed: () => _enter(context),
+                    child: const Text('Start shopping'),
+                  ),
+                  const SizedBox(height: 4),
+                  TextButton(
+                    onPressed: () => _enter(context, signIn: true),
+                    child: const Text('I have an account'),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              SizedBox(height: screenHeight * 0.03),
-              SizedBox(
-                height: screenHeight * 0.45,
-                child: const CustomSliderImage(),
-              ),
-
-              SizedBox(height: screenHeight * 0.04),
-
-              Column(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Column(
                 children: [
-                  Text(
-                    'Find Your',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.bodoniModa(
-                      fontSize: screenWidth * 0.1,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.black,
-                      height: 1,
-                      letterSpacing: -0.5,
+                  SizedBox(
+                    height: height * 0.45,
+                    child: const CustomSliderImage(),
+                  ),
+                  const SizedBox(height: 28),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      'Find Your\nBest Style',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 40,
+                        height: 1.1,
+                      ),
                     ),
                   ),
-                  Text(
-                    'Best Style',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.bodoniModa(
-                      fontSize: screenWidth * 0.1,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.black,
-                      letterSpacing: -0.5,
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      'Look around, keep what you love and fill your bag. '
+                      'No account needed.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                   ),
                 ],
               ),
-
-              SizedBox(height: screenHeight * 0.015),
-
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: screenWidth * 0.1),
-                child: Text(
-                  'Join and discover the best style\naccording to your passion',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.dmSans(
-                    fontSize: screenWidth * 0.050,
-                    fontWeight: FontWeight.w400,
-                    color: Colors.grey,
-                    height: 1.5,
-                    letterSpacing: -0.7,
-                  ),
-                ),
-              ),
-              SizedBox(height: screenHeight * 0.02),
-            ],
+            ),
           ),
         ),
       ),

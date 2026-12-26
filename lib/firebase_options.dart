@@ -51,8 +51,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '867127803675',
     projectId: 'nti-grad-project',
     storageBucket: 'nti-grad-project.firebasestorage.app',
-    iosClientId:
-        '867127803675-mo18n60eisg92i476im1f00ro6ofg1n1.apps.googleusercontent.com',
+    iosClientId: '867127803675-mo18n60eisg92i476im1f00ro6ofg1n1.apps.googleusercontent.com',
     iosBundleId: 'com.example.projectNtiApp',
   );
 
@@ -62,8 +61,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '867127803675',
     projectId: 'nti-grad-project',
     storageBucket: 'nti-grad-project.firebasestorage.app',
-    iosClientId:
-        '867127803675-mo18n60eisg92i476im1f00ro6ofg1n1.apps.googleusercontent.com',
+    iosClientId: '867127803675-mo18n60eisg92i476im1f00ro6ofg1n1.apps.googleusercontent.com',
     iosBundleId: 'com.example.projectNtiApp',
   );
 

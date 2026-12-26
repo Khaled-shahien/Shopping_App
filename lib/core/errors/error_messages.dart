@@ -2,6 +2,9 @@ import 'package:firebase_core/firebase_core.dart';
 
 const _genericMessage = 'Something went wrong. Please try again.';
 
+/// The same error that Firebase reports without a connection.
+final noConnection = FirebaseException(plugin: 'app', code: 'unavailable');
+
 /// Turns an exception from Firebase into a sentence a shopper can act on.
 ///
 /// Unknown errors get a generic message, so raw exception text never reaches

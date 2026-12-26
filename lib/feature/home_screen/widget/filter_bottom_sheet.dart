@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/widget/button_1.dart';
+import '../../../core/utils/formatters.dart';
 import '../cubit/product_cubit.dart';
-import 'category_selector.dart';
+import '../model/product_filter.dart';
 
+/// Order and price range. The button says how many products they leave.
 class FilterBottomSheet extends StatefulWidget {
   const FilterBottomSheet({super.key});
 
@@ -13,62 +14,97 @@ class FilterBottomSheet extends StatefulWidget {
 }
 
 class _FilterBottomSheetState extends State<FilterBottomSheet> {
+  static const _step = 1000;
+
   late final ProductCubit _cubit = context.read<ProductCubit>();
+  late ProductFilter _filter = _cubit.state.filter;
 
-  // The slider ends at the most expensive product, rounded up to a step of
-  // ten, so the maximum position never hides anything.
-  late final double _limit = _cubit.highestPrice <= 0
-      ? 10
-      : (_cubit.highestPrice / 10).ceil() * 10;
+  // The slider ends at the most expensive product, rounded up to a step, so
+  // that its last position never hides anything.
+  late final int _limit = (_cubit.state.highestCents / _step)
+      .ceil()
+      .clamp(1, 1 << 20)
+      .toInt();
 
-  late String _category = _cubit.category;
-  late double _price = (_cubit.maxPrice ?? _limit).clamp(0, _limit);
+  RangeValues get _range => RangeValues(
+    ((_filter.minCents ?? 0) / _step).clamp(0, _limit).toDouble(),
+    ((_filter.maxCents ?? _limit * _step) / _step).clamp(0, _limit).toDouble(),
+  );
+
+  void _setRange(RangeValues range) => setState(() {
+    final from = range.start.round();
+    final to = range.end.round();
+    _filter = _filter.withPrice(
+      from == 0 ? null : from * _step,
+      to >= _limit ? null : to * _step,
+    );
+  });
+
+  void _apply(ProductFilter filter) {
+    _cubit.show(filter);
+    Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final titles = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme;
+    final range = _range;
+    String price(double value) => formatShortPrice(value.round() * _step);
+    final found = _filter.apply(_cubit.state.products).length;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Filter options', style: titles.titleLarge),
-          const SizedBox(height: 16),
-          Text('Category', style: titles.titleSmall),
-          const SizedBox(height: 8),
-          CategorySelector(
-            selected: _category,
-            onSelected: (value) => setState(() => _category = value),
+          Semantics(
+            header: true,
+            child: Text('Sort and price', style: text.headlineSmall),
           ),
           const SizedBox(height: 20),
-          Text('Max price: \$${_price.round()}', style: titles.titleSmall),
-          Slider(
-            value: _price,
-            max: _limit,
-            divisions: (_limit / 10).round(),
-            label: '\$${_price.round()}',
-            onChanged: (value) => setState(() => _price = value),
+          Text('Order', style: text.titleMedium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final sort in ProductSort.values)
+                ChoiceChip(
+                  label: Text(sort.label),
+                  selected: sort == _filter.sort,
+                  onSelected: (_) =>
+                      setState(() => _filter = _filter.withSort(sort)),
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Button1(
-            text: 'Apply filters',
-            onTab: () {
-              _cubit.filterProducts(
-                category: _category,
-                maxPrice: _price >= _limit ? null : _price,
-              );
-              Navigator.pop(context);
-            },
+          const SizedBox(height: 20),
+          Text(
+            'Price: ${price(range.start)} to ${price(range.end)}',
+            style: text.titleMedium,
           ),
-          Center(
-            child: TextButton(
-              onPressed: () {
-                _cubit.clearFilters();
-                Navigator.pop(context);
-              },
-              child: const Text('Clear filters'),
-            ),
+          RangeSlider(
+            values: range,
+            max: _limit.toDouble(),
+            divisions: _limit,
+            labels: RangeLabels(price(range.start), price(range.end)),
+            semanticFormatterCallback: price,
+            onChanged: _setRange,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => _apply(_filter),
+            child: Text('Show ${countOf(found, 'product')}'),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: _filter.hasPrice || _filter.sort != ProductSort.featured
+                ? () => _apply(
+                    _filter
+                        .withPrice(null, null)
+                        .withSort(ProductSort.featured),
+                  )
+                : null,
+            child: const Text('Reset'),
           ),
         ],
       ),

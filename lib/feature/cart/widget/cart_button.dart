@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/color_manager/color_manager.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/widget/open_page.dart';
 import '../cart_screen.dart';
 import '../cubit/cart_cubit.dart';
 
@@ -11,22 +12,21 @@ class CartButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final count = context.select<CartCubit, int>((c) => c.state.count);
+    final scheme = Theme.of(context).colorScheme;
+    final count = context.select<CartCubit, int>((bag) => bag.count);
     return IconButton(
-      tooltip: count == 0 ? 'Shopping bag' : 'Shopping bag, $count items',
-      style: IconButton.styleFrom(
-        backgroundColor: ColorManager.secondaryColor,
-        minimumSize: const Size.square(48),
-      ),
+      tooltip: count == 0 ? 'Bag' : 'Bag, ${countOf(count, 'item')}',
       icon: Badge(
         isLabelVisible: count > 0,
-        label: Text('$count'),
+        backgroundColor: scheme.error,
+        textColor: scheme.onError,
+        label: Text(
+          count > 99 ? '99+' : '$count',
+          textScaler: TextScaler.noScaling,
+        ),
         child: const Icon(Icons.shopping_bag_outlined),
       ),
-      onPressed: () => Navigator.push(
-        context,
-        MaterialPageRoute<void>(builder: (_) => const CartScreen()),
-      ),
+      onPressed: () => openPage<void>(context, const CartScreen()),
     );
   }
 }

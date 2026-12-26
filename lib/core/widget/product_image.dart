@@ -1,70 +1,70 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-/// A remote product photo with a placeholder while loading and an icon when
-/// the image cannot be loaded.
+import '../theme/app_theme.dart';
+
+/// A product photo on its tile. The photo stays on the phone once it was
+/// loaded, so it also shows without a connection.
 class ProductImage extends StatelessWidget {
   const ProductImage({
     super.key,
     required this.url,
     required this.label,
     this.fit = BoxFit.cover,
-    this.background,
+    this.iconSize = 28,
   });
 
   final String url;
+
+  /// What a screen reader says; empty when the name is next to the photo.
   final String label;
   final BoxFit fit;
+  final double iconSize;
 
-  /// Shown around the photo once it has loaded, when [fit] leaves space.
-  final Color? background;
+  /// Replaces the network in tests.
+  @visibleForTesting
+  static WidgetBuilder? debugBuilder;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final ratio = MediaQuery.devicePixelRatioOf(context);
-        final width = constraints.maxWidth;
-        return Image.network(
-          url,
-          fit: fit,
-          width: double.infinity,
-          height: double.infinity,
-          semanticLabel: label,
-          // Decode at the size shown instead of the full source size.
-          cacheWidth: width.isFinite && width > 0
-              ? (width * ratio).round()
-              : null,
-          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-            if (wasSynchronouslyLoaded) {
-              return background == null
-                  ? child
-                  : ColoredBox(color: background!, child: child);
-            }
-            return ColoredBox(
-              color: frame == null
-                  ? Colors.grey.shade200
-                  : background ?? Colors.grey.shade200,
-              child: AnimatedOpacity(
-                opacity: frame == null ? 0 : 1,
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 250),
-                child: child,
-              ),
-            );
-          },
-          errorBuilder: (context, error, stackTrace) => ColoredBox(
-            color: Colors.grey.shade200,
-            child: Center(
-              child: Icon(
-                Icons.image_not_supported_outlined,
-                color: Colors.grey.shade600,
-                semanticLabel: '$label, image unavailable',
-              ),
-            ),
+    final tile = ShopColors.of(context).photo;
+    final icon = Center(
+      child: Icon(
+        Icons.checkroom_outlined,
+        size: iconSize,
+        color: Colors.black45,
+      ),
+    );
+    return Semantics(
+      image: label.isNotEmpty,
+      label: label.isEmpty ? null : label,
+      child: ExcludeSemantics(
+        child: ColoredBox(
+          color: tile,
+          child: SizedBox.expand(
+            child: debugBuilder != null
+                ? debugBuilder!(context)
+                : LayoutBuilder(
+                    builder: (context, constraints) => CachedNetworkImage(
+                      imageUrl: url,
+                      fit: fit,
+                      color: tile,
+                      colorBlendMode: BlendMode.multiply,
+                      // Decode at the size shown, not at the source size.
+                      memCacheWidth:
+                          (constraints.maxWidth *
+                                  MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                      fadeInDuration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 250),
+                      placeholder: (_, _) => const SizedBox.expand(),
+                      errorWidget: (_, _, _) => icon,
+                    ),
+                  ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

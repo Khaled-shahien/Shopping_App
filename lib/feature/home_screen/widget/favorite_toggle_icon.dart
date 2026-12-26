@@ -1,26 +1,44 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/color_manager/color_manager.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widget/open_page.dart';
 import '../../favorite_screen/cubit/favorites_cubit.dart';
 import '../model/product_model.dart';
 
 class FavoriteToggleIcon extends StatelessWidget {
-  const FavoriteToggleIcon({super.key, required this.product});
+  const FavoriteToggleIcon({
+    super.key,
+    required this.product,
+    this.undoRemoval = false,
+  });
 
   final ProductModel product;
+  final bool undoRemoval;
 
   Future<void> _toggle(BuildContext context) async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     final messenger = ScaffoldMessenger.of(context);
-    final saved = await context.read<FavoritesCubit>().toggle(product);
-    if (saved) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Could not update your favorites.')),
+    final favorites = context.read<FavoritesCubit>();
+    final removing = favorites.isFavorite(product);
+    final change = favorites.toggle(product);
+    if (removing && undoRemoval) {
+      showNotice(
+        messenger,
+        'Removed ${product.name}',
+        action: 'Undo',
+        onAction: () {
+          if (!favorites.isFavorite(product)) {
+            unawaited(favorites.toggle(product));
+          }
+        },
       );
+    }
+    if (await change) return;
+    showNotice(messenger, 'Could not update your favorites.');
   }
 
   @override
@@ -29,7 +47,13 @@ class FavoriteToggleIcon extends StatelessWidget {
       (cubit) => cubit.isFavorite(product),
     );
     return IconButton(
-      style: IconButton.styleFrom(backgroundColor: Colors.white),
+      // White in both themes: it lies on a photo.
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white,
+        fixedSize: const Size.square(40),
+        minimumSize: const Size.square(40),
+        padding: EdgeInsets.zero,
+      ),
       tooltip: isFavorite
           ? 'Remove ${product.name} from favorites'
           : 'Add ${product.name} to favorites',
@@ -43,7 +67,8 @@ class FavoriteToggleIcon extends StatelessWidget {
         child: Icon(
           isFavorite ? Icons.favorite : Icons.favorite_border,
           key: ValueKey(isFavorite),
-          color: isFavorite ? ColorManager.darkGray : Colors.grey.shade600,
+          size: 22,
+          color: isFavorite ? ShopColors.of(context).heart : brandInk,
         ),
       ),
     );

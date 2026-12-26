@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// A circle with the user's initials, or a person icon when the name is empty.
+/// A circle with the initials of [name], or a person when it is empty.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({super.key, required this.name, required this.radius});
 
@@ -17,20 +17,22 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final initials = initialsOf(name);
     return ExcludeSemantics(
       child: CircleAvatar(
         radius: radius,
-        backgroundColor: Colors.black87,
-        foregroundColor: Colors.white,
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
         child: initials.isEmpty
             ? Icon(Icons.person, size: radius)
             : Text(
                 initials,
+                // Part of the picture: it has to fit the circle.
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   fontSize: radius * 0.75,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
       ),

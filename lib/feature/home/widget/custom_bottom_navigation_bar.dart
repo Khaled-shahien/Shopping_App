@@ -1,80 +1,69 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/color_manager/color_manager.dart';
+import '../../../core/utils/formatters.dart';
+import '../../cart/cubit/cart_cubit.dart';
+import '../cubit/tab_cubit.dart';
 
+/// The tab bar of the home screen, in the ink of the brand.
 class CustomBottomNavigationBar extends StatelessWidget {
-  final int currentIndex;
-  final ValueChanged<int> onTabChange;
-
-  const CustomBottomNavigationBar({
-    super.key,
-    required this.currentIndex,
-    required this.onTabChange,
-  });
-
-  static const _tabs = [
-    (
-      icon: CupertinoIcons.home,
-      selectedIcon: CupertinoIcons.house_fill,
-      label: 'Home',
-    ),
-    (
-      icon: CupertinoIcons.heart,
-      selectedIcon: CupertinoIcons.heart_fill,
-      label: 'Favorites',
-    ),
-    (
-      icon: CupertinoIcons.bell,
-      selectedIcon: CupertinoIcons.bell_fill,
-      label: 'Updates',
-    ),
-    (
-      icon: CupertinoIcons.person,
-      selectedIcon: CupertinoIcons.person_fill,
-      label: 'Profile',
-    ),
-  ];
+  const CustomBottomNavigationBar({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      minimum: const EdgeInsets.all(8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: ColorManager.primaryColorGradient,
-        ),
-        child: MediaQuery.removePadding(
-          context: context,
-          removeBottom: true,
-          child: NavigationBar(
-            height: 68,
-            backgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            indicatorColor: Colors.white24,
-            selectedIndex: currentIndex,
-            onDestinationSelected: onTabChange,
-            labelTextStyle: WidgetStateProperty.resolveWith(
-              (states) => TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: states.contains(WidgetState.selected)
-                    ? FontWeight.bold
-                    : FontWeight.w500,
-              ),
-            ),
-            destinations: [
-              for (final tab in _tabs)
-                NavigationDestination(
-                  icon: Icon(tab.icon, color: Colors.white),
-                  selectedIcon: Icon(tab.selectedIcon, color: Colors.white),
-                  label: tab.label,
-                ),
-            ],
-          ),
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    final count = context.select<CartCubit, int>((bag) => bag.count);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
+      child: NavigationBar(
+        height: 68,
+        backgroundColor: scheme.surfaceContainerLow,
+        indicatorColor: scheme.primary,
+        selectedIndex: context.watch<TabCubit>().state.index,
+        onDestinationSelected: (index) =>
+            context.read<TabCubit>().open(HomeTab.values[index]),
+        destinations: [
+          _tab(context, Icons.storefront_outlined, Icons.storefront, 'Shop'),
+          _tab(context, Icons.favorite_border, Icons.favorite, 'Favorites'),
+          _tab(
+            context,
+            Icons.shopping_bag_outlined,
+            Icons.shopping_bag,
+            'Bag',
+            count: count,
+          ),
+          _tab(context, Icons.person_outline, Icons.person, 'Account'),
+        ],
+      ),
+    );
+  }
+
+  NavigationDestination _tab(
+    BuildContext context,
+    IconData icon,
+    IconData selectedIcon,
+    String label, {
+    int count = 0,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget badge(Widget icon) => count == 0
+        ? icon
+        : Badge(
+            backgroundColor: scheme.error,
+            textColor: scheme.onError,
+            label: Text(
+              count > 99 ? '99+' : '$count',
+              semanticsLabel: countOf(count, 'item'),
+              textScaler: TextScaler.noScaling,
+            ),
+            child: icon,
+          );
+    return NavigationDestination(
+      icon: badge(Icon(icon)),
+      selectedIcon: badge(Icon(selectedIcon, color: scheme.onPrimary)),
+      label: label,
     );
   }
 }

@@ -1,81 +1,82 @@
-import 'package:bloc/bloc.dart';
-import 'package:meta/meta.dart';
-import 'package:shopping_app/core/errors/error_messages.dart';
-import 'package:shopping_app/feature/home_screen/model/product_model.dart';
+import 'dart:async';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/errors/error_messages.dart';
 import '../../../core/firebase/firebase_db.dart';
+import '../model/product_filter.dart';
+import '../model/product_model.dart';
 
 part 'product_state.dart';
 
-/// Loads the catalog and applies search, category and price together, so
-/// changing one filter keeps the others.
+/// Follows the catalog and holds what the shopper is looking for in it.
 class ProductCubit extends Cubit<ProductState> {
-  ProductCubit({required this.firebaseDataBase}) : super(ProductInitial());
+  ProductCubit(this._db) : super(ProductState()) {
+    _listen();
+  }
 
-  static const allCategories = 'All';
+  /// How long the phone's copy may be shown before the shopper is told that
+  /// there is no connection. A normal start takes less.
+  static const offlineAfter = Duration(seconds: 4);
 
-  FirebaseDataBase firebaseDataBase;
-  List<ProductModel> products = [];
-  List<ProductModel> filteredProducts = [];
+  final FirebaseDataBase _db;
+  StreamSubscription<Catalog>? _catalog;
+  Timer? _offline;
 
-  String _query = '';
-  String _category = allCategories;
-  double? _maxPrice;
+  void _listen() {
+    unawaited(_catalog?.cancel());
+    _catalog = _db.watchProducts().listen(_onCatalog, onError: _onError);
+  }
 
-  String get query => _query;
-  String get category => _category;
-  double? get maxPrice => _maxPrice;
-  bool get hasFilters =>
-      _query.isNotEmpty || _category != allCategories || _maxPrice != null;
-
-  /// Highest price in the catalog, used as the end of the price slider.
-  double get highestPrice =>
-      products.fold(0, (max, p) => p.price > max ? p.price : max);
-
-  Future<void> getProducts() async {
-    emit(ProductLoading());
-    try {
-      products = await firebaseDataBase.getProducts();
-      _apply();
-    } catch (e) {
-      emit(ProductError(friendlyErrorMessage(e)));
+  void _onCatalog(Catalog catalog) {
+    _offline?.cancel();
+    if (catalog.fromCache) {
+      if (catalog.products.isEmpty) return _onError(noConnection);
+      _offline = Timer(offlineAfter, () => emit(state.copyWith(offline: true)));
     }
+    emit(
+      state.copyWith(
+        status: CatalogStatus.ready,
+        products: catalog.products,
+        offline: catalog.fromCache && state.offline,
+      ),
+    );
   }
 
-  void filterProductsByType(String productType) {
-    _category = productType;
-    _apply();
+  void _onError(Object error) {
+    // Products that are already on the screen are better than a message.
+    if (state.products.isNotEmpty) return;
+    emit(
+      state.copyWith(
+        status: CatalogStatus.failure,
+        error: friendlyErrorMessage(error),
+      ),
+    );
   }
 
-  void searchProducts(String query) {
-    _query = query.trim();
-    _apply();
+  /// Asks again. Completes with the first answer.
+  Future<void> refresh() async {
+    if (state.products.isEmpty) {
+      emit(state.copyWith(status: CatalogStatus.loading));
+    }
+    final answer = stream.first.then<void>((_) {}, onError: (_) {});
+    _listen();
+    await answer.timeout(const Duration(seconds: 8), onTimeout: () {});
   }
 
-  void filterProducts({String? category, double? maxPrice}) {
-    _category = category ?? allCategories;
-    _maxPrice = maxPrice;
-    _apply();
-  }
+  void show(ProductFilter filter) => emit(state.copyWith(filter: filter));
 
-  void clearFilters() {
-    _query = '';
-    _category = allCategories;
-    _maxPrice = null;
-    _apply();
-  }
+  void search(String query) => show(state.filter.withQuery(query));
 
-  void _apply() {
-    final needle = _query.toLowerCase();
-    final maxPrice = _maxPrice;
-    filteredProducts = products
-        .where(
-          (p) =>
-              (_category == allCategories || p.category == _category) &&
-              (maxPrice == null || p.price <= maxPrice) &&
-              p.name.toLowerCase().contains(needle),
-        )
-        .toList();
-    emit(ProductSuccess(filteredProducts));
+  void showCategory(String? category) =>
+      show(state.filter.withCategory(category));
+
+  void clearFilters() => show(const ProductFilter());
+
+  @override
+  Future<void> close() {
+    _offline?.cancel();
+    unawaited(_catalog?.cancel());
+    return super.close();
   }
 }
