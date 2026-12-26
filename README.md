@@ -1,93 +1,109 @@
 # Shopping App
 
-Shopping App is a Flutter storefront with onboarding, email accounts, product
-discovery, filters, favorites, a shopping bag, demo orders, and a profile.
-Firebase provides the accounts and the product catalogue.
+[![Flutter Quality Checks](https://github.com/Khaled-shahien/Shopping_App/actions/workflows/flutter-quality.yml/badge.svg?branch=main)](https://github.com/Khaled-shahien/Shopping_App/actions/workflows/flutter-quality.yml)
+
+A fashion storefront in Flutter: look around without an account, keep what you
+love, fill a bag that is still there tomorrow, and place demo orders. Firebase
+provides the accounts and the product catalog.
 
 > Portfolio project. Orders are a demonstration: nothing is charged, sent to a
 > server, or delivered.
 
 ## Screenshots
 
-Captured on an Android emulator from the demo entry point (`tool/demo_main.dart`),
-which uses the sample catalogue and no Firebase project.
+Captured on an Android emulator from the demo entry point
+(`tool/demo_main.dart`), which uses a sample catalog and no Firebase project.
 
-| Onboarding | Sign in | Home | Product details |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/01-onboarding.png" width="200" alt="Onboarding with a photo carousel and a Get Started button"> | <img src="docs/screenshots/02-authentication.png" width="200" alt="Sign-in form with email, password and forgot password"> | <img src="docs/screenshots/03-home.png" width="200" alt="Home with search, category chips and a product grid"> | <img src="docs/screenshots/04-product-details.png" width="200" alt="Product details with sizes and an Add to bag button"> |
+| Shop | Product | Bag |
+|---|---|---|
+| <img src="docs/screenshots/shop.png" width="240" alt="Shop front with search, a banner, categories and products"> | <img src="docs/screenshots/product.png" width="240" alt="Product page with a photo, price and sizes"> | <img src="docs/screenshots/bag.png" width="240" alt="Bag with two products, quantities and the total"> |
 
-| Favorites | Shopping bag | Order details | Updates | Profile |
-|:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/05-favorites.png" width="160" alt="Favorites list with category chips"> | <img src="docs/screenshots/06-bag.png" width="160" alt="Shopping bag with quantity controls and the total"> | <img src="docs/screenshots/07-order.png" width="160" alt="Demo order confirmation"> | <img src="docs/screenshots/08-updates.png" width="160" alt="Updates list with a placed demo order"> | <img src="docs/screenshots/09-profile.png" width="160" alt="Profile with favorites and order counts"> |
+| First start | Order | Dark theme |
+|---|---|---|
+| <img src="docs/screenshots/first-start.png" width="240" alt="First page with photos and two buttons"> | <img src="docs/screenshots/order.png" width="240" alt="A placed demo order"> | <img src="docs/screenshots/shop-dark.png" width="240" alt="Shop front in the dark theme"> |
+
+On a tablet:
+
+<img src="docs/screenshots/tablet.png" width="480" alt="Shop front on a tablet with four products in a row">
 
 ## Features
 
-- Onboarding, email sign-up and sign-in, password reset, and sign-out
-- The signed-in session is restored when the app starts
-- Product grid with category, search, and price filters
-- Favorites saved to the user's account
-- Product details with size selection
-- Shopping bag with quantities and a total
-- Demo orders, listed under Updates, with an order details screen
-- Loading, empty, and error states with retry
-
-The bag and demo orders live in memory. They are cleared on sign-out and when
-the app closes.
+- **No account needed.** The bag, favorites and demo orders stay on the phone.
+  Signing in or creating an account adds the bag and favorites to it, and from
+  then on they are on every phone of that person.
+- **A shop front** with categories from the catalog, recently seen products,
+  search in names, categories and descriptions, a price range and four orders.
+- **Product page** with a photo to zoom, similar products, and the size of last
+  time already chosen for the same category.
+- **Bag** with quantities, undo, "move to favorites" and exact totals: prices
+  are counted in cents.
+- **Orders** are kept on the phone, separately for every account, with "Buy
+  again".
+- **Works without a connection.** The last catalog is shown, and changes are
+  sent when the connection is back.
+- **Account:** change the name, reset the password, delete the account with
+  everything stored for it.
+- Light and dark theme, like the phone or chosen in the app.
 
 ## Accessibility
 
-- Layouts are tested at double text size
-- Icon buttons, product photos, and the bag count have screen reader labels
-- The carousel and fade animations stop when the device asks for reduced motion
+- Every page is tested in both themes for contrast (WCAG AA), 48 dp touch
+  targets and screen reader labels.
+- Every page is tested with text at 200% on a small phone, and on a tablet.
+- The carousel and other motion stop when the device asks for reduced motion.
 
 ## Tech stack
 
 - Flutter (Material 3) and Dart
-- `flutter_bloc` cubits for the session, products, favorites, bag, and orders
+- `flutter_bloc` cubits
 - Firebase Authentication and Cloud Firestore
-- `google_fonts`
+- `shared_preferences` for what stays on the phone, `cached_network_image` for
+  photos
+- Bodoni Moda and DM Sans, bundled under the SIL Open Font License
 
 ## Architecture
 
-The code is organised by feature, with shared theme, Firebase access, and
-widgets under `lib/core`. It does not claim Clean Architecture layers.
+The code is organised by feature, with shared theme, storage, Firebase access
+and widgets under `lib/core`. It does not claim Clean Architecture layers.
 
 ```text
 lib/
 ├── core/
 │   ├── errors/          friendly messages for Firebase errors
-│   ├── firebase/        all Auth and Firestore calls, sample catalogue
-│   ├── routes/ theme/ color_manager/ utils/
-│   └── widget/          buttons, product image, avatar, status messages
+│   ├── firebase/        all Auth and Firestore calls
+│   ├── storage/         small JSON values on the phone
+│   ├── theme/ utils/
+│   └── widget/          product photo, mascot, notices, status messages
 ├── feature/
-│   ├── splash_screen/ onboarding_screen/ authentication/
-│   ├── home/            bottom-navigation shell
-│   ├── home_screen/     product cubit, model, grid, filters
+│   ├── onboarding_screen/ authentication/ profile_screen/
+│   ├── home/            the four tabs
+│   ├── home_screen/     catalog, filter, shop front
 │   ├── show_product_details/
 │   ├── favorite_screen/
-│   ├── cart/ orders/ order_details/
-│   ├── notification_screen/   Updates tab
-│   └── profile_screen/
+│   └── cart/ orders/ order_details/
 └── main.dart
-tool/demo_main.dart      run the app without Firebase
+tool/
+├── demo_main.dart       run the app without Firebase
+└── memory_database.dart stands in for Firebase in the demo and the tests
 ```
 
 ### Data flow
 
 1. `FirebaseDataBase` is the only class that talks to Firebase. It is created in
    `main.dart` and passed to the cubits.
-2. Cubits load data, turn exceptions into short messages, and emit states.
-3. Screens show the state: a spinner, content, an empty message, or an error
-   with a retry button.
-4. Tests and the demo entry point pass an in-memory replacement for
-   `FirebaseDataBase`.
+2. `ProductCubit` follows the catalog and `UserCubit` follows the account, both
+   as streams that start with the copy on the phone.
+3. `FavoritesCubit` and `CartCubit` change what is on the screen at once and
+   write only the difference. If the server refuses it, they go back and say so.
+4. Without an account the same cubits write to `JsonStore`. After a sign-in the
+   copy on the phone is removed only when the account has it.
 
 ### Firestore data
 
 | Collection | Fields |
 |---|---|
-| `users/{uid}` | `id`, `name`, `email`, `favList` (product ids) |
-| `products/{id}` | `id`, `name`, `price`, `image`, `description`, `category` |
+| `users/{uid}` | `id`, `name`, `email`, `favList` (product ids), `bag` (map of `productId`, `size`, `quantity`) |
+| `products/{id}` | `name`, `price`, `image`, `description`, `category` |
 
 Passwords are handled only by Firebase Authentication.
 
@@ -131,15 +147,17 @@ flutterfire configure
 ## Testing
 
 ```bash
-dart format --output=none --set-exit-if-changed lib test
+dart format --output=none --set-exit-if-changed lib test tool
 flutter analyze --no-pub
 flutter test
 ```
 
-53 tests cover the models, every cubit, and the main flow in widget tests
-(sign-in, search, filters, bag, demo order, sign-out, and double text size).
-They use an in-memory replacement for Firebase, so they need no network. CI
-runs all three commands on every pull request.
+The tests cover the models, every cubit (with and without an account, offline,
+refused writes, restarts, two accounts on one phone, data of version 1.0.0) and
+the whole app: buying without an account, signing in, favorites, search, and
+every page for contrast, touch targets and large text. They run on an in-memory
+replacement for Firebase, so they need no network. CI runs these commands, the rules tests and an Android
+release build on every pull request.
 
 The security rules have tests of their own. They need Node.js and Java 21 or
 newer, and run against a local emulator:
@@ -155,6 +173,7 @@ npx firebase-tools@15 emulators:exec --only firestore --project demo-shopping --
 Planned work:
 
 - Service-backed orders and payments
+- Product photos with a clear licence: the sample catalog links to other sites
 - An application id other than `com.example.shopping_app` before any store release
 
 ## License
