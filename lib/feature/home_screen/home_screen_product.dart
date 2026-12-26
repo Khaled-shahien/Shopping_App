@@ -1,100 +1,192 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/utils/formatters.dart';
+import '../../core/widget/open_page.dart';
+import '../../core/widget/page_body.dart';
 import '../../core/widget/status_message.dart';
 import 'cubit/product_cubit.dart';
+import 'cubit/recent_cubit.dart';
+import 'model/product_filter.dart';
+import 'widget/catalog_status.dart';
 import 'widget/category_selector.dart';
-import 'widget/custom_home_app_bar.dart';
 import 'widget/custom_search_filter.dart';
-import 'widget/product_card.dart';
+import 'widget/product_grid.dart';
+import 'widget/product_strip.dart';
+import 'widget/shop_banner.dart';
 
-class HomeScreenProduct extends StatefulWidget {
-  final String name;
-  const HomeScreenProduct({super.key, required this.name});
-
-  @override
-  State<HomeScreenProduct> createState() => _HomeScreenProductState();
-}
-
-class _HomeScreenProductState extends State<HomeScreenProduct> {
-  @override
-  void initState() {
-    super.initState();
-    final cubit = context.read<ProductCubit>();
-    if (cubit.products.isEmpty) cubit.getProducts();
-  }
+/// The shop: search on top, then what is in it.
+class HomeScreenProduct extends StatelessWidget {
+  const HomeScreenProduct({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.watch<ProductCubit>();
+    final cubit = context.read<ProductCubit>();
+    final catalog = context.watch<ProductCubit>().state;
+    final margin = pageMargin(context);
+    final status = catalogStatus(context, catalog);
     return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: cubit.getProducts,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-              sliver: SliverList.list(
-                children: [
-                  CustomHomeAppBar(name: widget.name),
-                  const SizedBox(height: 20),
-                  const CustomSearchFilter(),
-                  const SizedBox(height: 16),
-                  CategorySelector(
-                    selected: cubit.category,
-                    onSelected: cubit.filterProductsByType,
-                  ),
-                ],
+      bottom: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(margin, 12, margin, 10),
+            child: const CustomSearchFilter(),
+          ),
+          Expanded(
+            child:
+                status ??
+                RefreshIndicator(
+                  onRefresh: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    if (await cubit.refresh() || !messenger.mounted) return;
+                    showNotice(
+                      messenger,
+                      'Could not refresh. These are the last products we got.',
+                    );
+                  },
+                  child: _Shelves(catalog: catalog),
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Shelves extends StatelessWidget {
+  const _Shelves({required this.catalog});
+
+  final ProductState catalog;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<ProductCubit>();
+    final text = Theme.of(context).textTheme;
+    final margin = pageMargin(context);
+    final filter = catalog.filter;
+    final shown = catalog.visible;
+    // While somebody looks for something, only the answers matter.
+    final browsing = filter.isDefault && catalog.products.isNotEmpty;
+    final recent = [
+      if (browsing)
+        for (final id in context.watch<RecentCubit>().state) ?catalog.byId[id],
+    ];
+    return CustomScrollView(
+      key: const PageStorageKey('shop'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverList.list(
+          children: [
+            if (catalog.offline)
+              Padding(
+                padding: EdgeInsets.fromLTRB(margin, 0, margin, 12),
+                child: const _OfflineNote(),
+              ),
+            if (browsing) ...[
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: margin),
+                child: ShopBanner(products: catalog.products),
+              ),
+              const SizedBox(height: 20),
+            ],
+            if (catalog.categories.length > 1)
+              CategorySelector(
+                catalog: catalog,
+                onSelected: cubit.showCategory,
+              ),
+            if (recent.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              ProductStrip(title: 'Seen recently', products: recent),
+            ],
+            if (shown.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.fromLTRB(margin, 12, margin - 8, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        liveRegion: !browsing,
+                        child: Text(
+                          browsing
+                              ? 'Everything'
+                              : countOf(shown.length, 'product'),
+                          style: text.titleLarge,
+                        ),
+                      ),
+                    ),
+                    if (!filter.isDefault)
+                      TextButton(
+                        onPressed: cubit.clearFilters,
+                        child: const Text('Show everything'),
+                      )
+                    else
+                      const SizedBox(height: 48),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        if (shown.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: _NothingFound(filter: filter),
+          )
+        else
+          SliverProductGrid(products: shown),
+        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+      ],
+    );
+  }
+}
+
+class _NothingFound extends StatelessWidget {
+  const _NothingFound({required this.filter});
+
+  final ProductFilter filter;
+
+  @override
+  Widget build(BuildContext context) => filter.hidesProducts
+      ? StatusMessage(
+          title: 'Nothing found',
+          message: filter.query.isEmpty
+              ? 'No product fits this price and category.'
+              : 'No product matches "${filter.query}".',
+          actionLabel: 'Show everything',
+          onAction: context.read<ProductCubit>().clearFilters,
+        )
+      : const StatusMessage(
+          title: 'The shop is empty',
+          message: 'New products will show up here.',
+        );
+}
+
+class _OfflineNote extends StatelessWidget {
+  const _OfflineNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Padding(
+        padding: EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off_outlined),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'No connection. These are the products saved on this phone; '
+                'your changes are sent later.',
+                style: TextStyle(fontWeight: FontWeight.w500),
               ),
             ),
-            switch (cubit.state) {
-              ProductInitial() || ProductLoading() => const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              ProductError(:final error) => SliverFillRemaining(
-                hasScrollBody: false,
-                child: StatusMessage(
-                  icon: Icons.cloud_off_outlined,
-                  title: 'Products could not be loaded',
-                  message: error,
-                  actionLabel: 'Try again',
-                  onAction: cubit.getProducts,
-                ),
-              ),
-              ProductSuccess(:final products) when products.isEmpty =>
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: StatusMessage(
-                    icon: Icons.search_off,
-                    title: 'No products found',
-                    message: cubit.hasFilters
-                        ? 'Try another search or remove some filters.'
-                        : 'The catalog is empty right now.',
-                    actionLabel: cubit.hasFilters ? 'Clear filters' : null,
-                    onAction: cubit.clearFilters,
-                  ),
-                ),
-              ProductSuccess(:final products) => SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                sliver: SliverGrid.builder(
-                  itemCount: products.length,
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 240,
-                    // Leaves room for the two text lines at large font sizes.
-                    mainAxisExtent:
-                        190 + MediaQuery.textScalerOf(context).scale(50),
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
-                  itemBuilder: (context, index) => ProductCard(
-                    key: ValueKey(products[index].key),
-                    product: products[index],
-                  ),
-                ),
-              ),
-            },
           ],
         ),
       ),

@@ -1,19 +1,16 @@
 import '../models/user_model.dart';
 
-abstract class UserState {}
+/// Who is using the app. Without a [user] everything stays on this phone.
+class UserState {
+  const UserState({this.user, this.busy = false});
 
-class UserInitial extends UserState {}
+  final UserModel? user;
 
-class UserLoading extends UserState {}
+  /// True while a request about the account is on its way.
+  final bool busy;
 
-class UserSuccess extends UserState {
-  final UserModel user;
-  UserSuccess(this.user);
+  /// True until the favorites and the bag of the account are known.
+  bool get isLoading => user != null && !user!.isLoaded;
+
+  UserState withBusy(bool busy) => UserState(user: user, busy: busy);
 }
-
-class UserError extends UserState {
-  final String message;
-  UserError(this.message);
-}
-
-class UserLoggedOut extends UserState {}

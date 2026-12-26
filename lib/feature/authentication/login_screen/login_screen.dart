@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/routes/app_routes.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widget/button_1.dart';
+import '../../../core/widget/busy_button.dart';
+import '../../../core/widget/open_page.dart';
 import '../cubit/logic.dart';
-import '../cubit/states.dart';
+import '../signup_screen/signup_screen.dart';
 import '../widget/auth_scaffold.dart';
 import '../widget/custom_text_field.dart';
 
@@ -20,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  String? _error;
 
   @override
   void dispose() {
@@ -28,43 +30,50 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (context.read<UserCubit>().state.busy) return;
     if (!_formKey.currentState!.validate()) return;
-    FocusScope.of(context).unfocus();
-    context.read<UserCubit>().signIn(_email.text.trim(), _password.text);
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _error = null);
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await context.read<UserCubit>().signIn(
+      _email.text.trim(),
+      _password.text,
+    );
+    if (!mounted) return;
+    if (error != null) return setState(() => _error = error);
+    TextInput.finishAutofillContext();
+    Navigator.popUntil(context, (route) => route.isFirst);
+    showNotice(messenger, 'You are signed in.');
   }
 
   Future<void> _resetPassword() async {
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final messenger = ScaffoldMessenger.of(context);
     final email = _email.text.trim();
-    final problem = validateEmail(email);
-    if (problem != null) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Enter your email above, then tap Forgot password.'),
-        ),
+    if (validateEmail(email) != null) {
+      showNotice(
+        messenger,
+        'Enter your email above, then tap Forgot password.',
       );
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
     final error = await context.read<UserCubit>().sendPasswordReset(email);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          error ?? 'If $email has an account, a reset link is on its way.',
-        ),
-      ),
+    showNotice(
+      messenger,
+      error ?? 'If $email has an account, a reset link is on its way.',
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final busy = context.select<UserCubit, bool>((c) => c.state is UserLoading);
+    final busy = context.select<UserCubit, bool>((users) => users.state.busy);
     return Form(
       key: _formKey,
       child: AuthScaffold(
-        image: 'assets/Frame 53.png',
-        title: 'Welcome',
-        subtitle: 'Login to your account',
+        photo: 'assets/onboarding2.jpg',
+        title: 'Welcome back',
+        error: _error,
         children: [
           CustomTextField(
             label: 'Email',
@@ -92,15 +101,19 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Button1(text: 'Login', isLoading: busy, onTab: _submit),
-          const SizedBox(height: 12),
+          BusyButton(text: 'Sign in', busy: busy, onPressed: _submit),
+          const SizedBox(height: 4),
           AuthSwitchRow(
-            question: "Don't have an account?",
-            action: 'Sign up',
+            question: 'No account yet?',
+            action: 'Create one',
             onPressed: busy
                 ? null
-                : () =>
-                      Navigator.pushReplacementNamed(context, AppRoutes.signup),
+                : () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SignupScreen(),
+                    ),
+                  ),
           ),
         ],
       ),

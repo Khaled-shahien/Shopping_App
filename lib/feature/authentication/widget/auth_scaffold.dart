@@ -1,86 +1,95 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../home/home.dart';
+import '../../cart/cubit/cart_cubit.dart';
+import '../../favorite_screen/cubit/favorites_cubit.dart';
 import '../cubit/logic.dart';
-import '../cubit/states.dart';
 
-/// Shared layout and result handling for the login and sign-up screens.
+/// Shared layout of the sign-in and sign-up pages.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
-    required this.image,
+    required this.photo,
     required this.title,
-    required this.subtitle,
     required this.children,
+    this.error,
   });
 
-  final String image;
+  final String photo;
   final String title;
-  final String subtitle;
   final List<Widget> children;
 
-  void _onState(BuildContext context, UserState state) {
-    // Login and sign-up can both be on the stack; only the visible one reacts.
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-
-    if (state is UserSuccess) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute<void>(builder: (_) => Home(user: state.user)),
-        (_) => false,
-      );
-    } else if (state is UserError) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(state.message),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-    }
-  }
+  /// Why the last try failed.
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return BlocListener<UserCubit, UserState>(
-      listener: _onState,
+    final theme = Theme.of(context);
+    final busy = context.select<UserCubit, bool>((users) => users.state.busy);
+    final hasSomething =
+        context.select<CartCubit, bool>((bag) => bag.state.isNotEmpty) ||
+        context.select<FavoritesCubit, bool>((f) => f.state.isNotEmpty);
+    return PopScope(
+      // The answer is on its way: leaving now would hide it.
+      canPop: !busy,
       child: Scaffold(
+        appBar: AppBar(),
         body: SafeArea(
+          top: false,
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Image.asset(
-                      image,
-                      height: MediaQuery.sizeOf(context).height * 0.25,
-                      excludeFromSemantics: true,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: Image.asset(
+                          photo,
+                          height: MediaQuery.sizeOf(context).height * 0.2,
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      textAlign: TextAlign.center,
-                      style: textTheme.titleMedium?.copyWith(
-                        color: Colors.grey.shade700,
+                      const SizedBox(height: 24),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          style: theme.textTheme.headlineMedium,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    ...children,
-                  ],
+                      const SizedBox(height: 6),
+                      Text(
+                        hasSomething
+                            ? 'Your bag and favorites on this phone come with '
+                                  'you.'
+                            : 'Your favorites and bag, on every phone you use.',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ...children,
+                      if (error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              error!,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: theme.colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -105,14 +114,12 @@ class AuthSwitchRow extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(question),
-        TextButton(onPressed: onPressed, child: Text(action)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(question),
+      TextButton(onPressed: onPressed, child: Text(action)),
+    ],
+  );
 }

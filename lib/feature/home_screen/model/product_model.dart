@@ -1,47 +1,54 @@
+/// One product of the catalog, stored in Firestore under `products/{id}`.
 class ProductModel {
-  String? id;
-  final String name;
-  final double price;
-  final String image;
-  final String description;
-  final String category;
-
-  ProductModel({
-    this.id,
+  const ProductModel({
+    required this.id,
     required this.name,
-    required this.price,
+    required this.priceCents,
     required this.image,
     required this.description,
     required this.category,
   });
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'price': price,
-      'image': image,
-      'description': description,
-      'category': category,
-    };
-  }
-
-  /// Missing or malformed text fields become empty strings so one incomplete
+  /// Missing or malformed fields get a safe value, so that one incomplete
   /// document cannot stop the whole catalog from loading.
   factory ProductModel.fromJson(Map<String, dynamic> json) {
+    String text(String key) => switch (json[key]) {
+      final String value => value.trim(),
+      _ => '',
+    };
+    final price = switch (json['price']) {
+      final num value => value,
+      final String value => num.tryParse(value) ?? 0,
+      _ => 0,
+    };
     return ProductModel(
-      id: json['id'] as String?,
-      name: json['name'] as String? ?? '',
-      // Firestore returns whole numbers as int, so accept any num.
-      price: (json['price'] as num?)?.toDouble() ?? 0,
-      image: json['image'] as String? ?? '',
-      description: json['description'] as String? ?? '',
-      category: json['category'] as String? ?? '',
+      id: text('id'),
+      name: text('name'),
+      priceCents: price.isFinite && price > 0 ? (price * 100).round() : 0,
+      image: text('image'),
+      description: text('description'),
+      category: text('category'),
     );
   }
 
-  /// Stable key for favorites and cart lines.
-  String get key => id ?? name;
+  final String id;
+  final String name;
+
+  /// Firestore holds the price as a number of dollars. The app counts in
+  /// cents, so that sums are exact.
+  final int priceCents;
+  final String image;
+  final String description;
+  final String category;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'price': priceCents / 100,
+    'image': image,
+    'description': description,
+    'category': category,
+  };
 
   /// Sizes offered for this product's category; empty when it has none.
   List<String> get sizes => switch (category) {

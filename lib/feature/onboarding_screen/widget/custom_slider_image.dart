@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+/// Photos that follow each other without an end.
 class CustomSliderImage extends StatefulWidget {
   const CustomSliderImage({super.key});
 
@@ -9,60 +11,63 @@ class CustomSliderImage extends StatefulWidget {
 }
 
 class _CustomSliderImageState extends State<CustomSliderImage> {
-  final List<String> dataList = [
+  static const _photos = [
     'assets/onboarding1.jpg',
     'assets/onboarding2.jpg',
     'assets/onboarding3.jpg',
   ];
 
-  late PageController pageController;
-  Timer? autoScrollTimer;
+  /// Starts and ends with a copy of the opposite photo.
+  static final _looped = [_photos.last, ..._photos, _photos.first];
 
-  List<String> get loopedList {
-    return [dataList.last, ...dataList, dataList.first];
-  }
+  PageController? _controller;
+  late final Timer _timer;
 
   @override
   void initState() {
     super.initState();
-
-    pageController = PageController(initialPage: 1, viewportFraction: 0.8);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      for (final img in dataList) {
-        precacheImage(AssetImage(img), context);
-      }
-    });
-
-    startAutoScroll();
-  }
-
-  void startAutoScroll() {
-    autoScrollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (!mounted || !pageController.hasClients) return;
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      final controller = _controller;
+      if (controller == null || !controller.hasClients) return;
       if (MediaQuery.disableAnimationsOf(context)) return;
-      pageController.nextPage(
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeInOut,
+      unawaited(
+        controller.nextPage(
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+        ),
       );
     });
   }
 
-  /// The list starts and ends with a copy of the opposite image. When a copy
-  /// comes to rest, jump to the original so scrolling can go on both ways.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    for (final photo in _photos) {
+      unawaited(precacheImage(AssetImage(photo), context));
+    }
+    // A photo is as wide as a phone also on a tablet.
+    final width = MediaQuery.sizeOf(context).width;
+    final fraction = width > 600 ? 420 / width : 0.8;
+    if (_controller?.viewportFraction == fraction) return;
+    final old = _controller;
+    _controller = PageController(initialPage: 1, viewportFraction: fraction);
+    if (old != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+  }
+
+  /// When a copy comes to rest, jumps to the original, so that scrolling can
+  /// go on both ways.
   bool _onScrollEnd(ScrollEndNotification notification) {
-    final page = pageController.page?.round();
+    final page = _controller!.page?.round();
     final target = switch (page) {
-      0 => dataList.length,
-      final p? when p == dataList.length + 1 => 1,
+      0 => _photos.length,
+      final p? when p == _photos.length + 1 => 1,
       _ => null,
     };
     if (target != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && pageController.hasClients) {
-          pageController.jumpToPage(target);
-        }
+        if (mounted && _controller!.hasClients) _controller!.jumpToPage(target);
       });
     }
     return false;
@@ -70,62 +75,43 @@ class _CustomSliderImageState extends State<CustomSliderImage> {
 
   @override
   void dispose() {
-    autoScrollTimer?.cancel();
-    pageController.dispose();
+    _timer.cancel();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
-
-    final sliderWidth = screenWidth;
-    final sliderHeight = screenHeight * 0.6;
-
-    return SizedBox(
-      width: sliderWidth,
-      height: sliderHeight,
+    final controller = _controller!;
+    return ExcludeSemantics(
       child: NotificationListener<ScrollEndNotification>(
         onNotification: _onScrollEnd,
         child: PageView.builder(
-          controller: pageController,
-          itemCount: loopedList.length,
+          controller: controller,
+          itemCount: _looped.length,
           physics: const ClampingScrollPhysics(),
-          itemBuilder: (context, index) {
-            return carouselView(index, sliderWidth, sliderHeight);
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget carouselView(int index, double sliderWidth, double sliderHeight) {
-    return Padding(
-      padding: const EdgeInsets.all(4.0),
-      child: AnimatedBuilder(
-        animation: pageController,
-        builder: (context, child) {
-          double scale = 1.0;
-          if (pageController.position.haveDimensions) {
-            double page = pageController.page ?? 0.0;
-            scale = (1 - ((page - index).abs() * 0.2)).clamp(0.8, 1.0);
-          }
-          return Transform.scale(
-            scale: scale,
-            child: Container(
-              width: sliderWidth,
-              height: sliderHeight,
-              decoration: BoxDecoration(
+          itemBuilder: (context, index) => Padding(
+            padding: const EdgeInsets.all(4),
+            child: AnimatedBuilder(
+              animation: controller,
+              builder: (context, child) {
+                final page = controller.position.haveDimensions
+                    ? controller.page ?? 0
+                    : 1.0;
+                return Transform.scale(
+                  scale: (1 - (page - index).abs() * 0.2).clamp(0.8, 1.0),
+                  child: child,
+                );
+              },
+              child: ClipRRect(
                 borderRadius: BorderRadius.circular(30),
-                image: DecorationImage(
-                  image: AssetImage(loopedList[index]),
-                  fit: BoxFit.cover,
+                child: SizedBox.expand(
+                  child: Image.asset(_looped[index], fit: BoxFit.cover),
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
