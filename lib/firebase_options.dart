@@ -29,48 +29,46 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyD7tbkvMVIo6k6gVYl77KSks0RYkoVu63s',
-    appId: '1:867127803675:web:dd27ddc3c249bee3d09dbe',
-    messagingSenderId: '867127803675',
-    projectId: 'nti-grad-project',
-    authDomain: 'nti-grad-project.firebaseapp.com',
-    storageBucket: 'nti-grad-project.firebasestorage.app',
+    apiKey: 'AIzaSyBzFJPHEcLxg1x_IzCkTAyHh_ZUnjvCmic',
+    appId: '1:1043621605690:web:b23de4134a8b16ea1ca003',
+    messagingSenderId: '1043621605690',
+    projectId: 'khaledshahien-shopping',
+    authDomain: 'khaledshahien-shopping.firebaseapp.com',
+    storageBucket: 'khaledshahien-shopping.firebasestorage.app',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDfs7YVemqLboiJQoOUOXF35BkpgLwU-mI',
-    appId: '1:867127803675:android:9567903b5e7a36dcd09dbe',
-    messagingSenderId: '867127803675',
-    projectId: 'nti-grad-project',
-    storageBucket: 'nti-grad-project.firebasestorage.app',
+    apiKey: 'AIzaSyARjK3Iz-GYiR4XgG71Cw_AyUFnY7mMj4o',
+    appId: '1:1043621605690:android:20da94dbbcdf620a1ca003',
+    messagingSenderId: '1043621605690',
+    projectId: 'khaledshahien-shopping',
+    storageBucket: 'khaledshahien-shopping.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCcXjL4cY3Y93bOcxCyjJPa-nsgVwK3KYc',
-    appId: '1:867127803675:ios:28e8013b2677539cd09dbe',
-    messagingSenderId: '867127803675',
-    projectId: 'nti-grad-project',
-    storageBucket: 'nti-grad-project.firebasestorage.app',
-    iosClientId: '867127803675-mo18n60eisg92i476im1f00ro6ofg1n1.apps.googleusercontent.com',
+    apiKey: 'AIzaSyCikE9JJhlKBuFSzWY8CgZBScQGSjT0HrM',
+    appId: '1:1043621605690:ios:cb27b9915f8f6e451ca003',
+    messagingSenderId: '1043621605690',
+    projectId: 'khaledshahien-shopping',
+    storageBucket: 'khaledshahien-shopping.firebasestorage.app',
     iosBundleId: 'com.example.projectNtiApp',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyCcXjL4cY3Y93bOcxCyjJPa-nsgVwK3KYc',
-    appId: '1:867127803675:ios:28e8013b2677539cd09dbe',
-    messagingSenderId: '867127803675',
-    projectId: 'nti-grad-project',
-    storageBucket: 'nti-grad-project.firebasestorage.app',
-    iosClientId: '867127803675-mo18n60eisg92i476im1f00ro6ofg1n1.apps.googleusercontent.com',
+    apiKey: 'AIzaSyCikE9JJhlKBuFSzWY8CgZBScQGSjT0HrM',
+    appId: '1:1043621605690:ios:cb27b9915f8f6e451ca003',
+    messagingSenderId: '1043621605690',
+    projectId: 'khaledshahien-shopping',
+    storageBucket: 'khaledshahien-shopping.firebasestorage.app',
     iosBundleId: 'com.example.projectNtiApp',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyD7tbkvMVIo6k6gVYl77KSks0RYkoVu63s',
-    appId: '1:867127803675:web:a11370662506e76cd09dbe',
-    messagingSenderId: '867127803675',
-    projectId: 'nti-grad-project',
-    authDomain: 'nti-grad-project.firebaseapp.com',
-    storageBucket: 'nti-grad-project.firebasestorage.app',
+    apiKey: 'AIzaSyBzFJPHEcLxg1x_IzCkTAyHh_ZUnjvCmic',
+    appId: '1:1043621605690:web:c5c1092589987a171ca003',
+    messagingSenderId: '1043621605690',
+    projectId: 'khaledshahien-shopping',
+    authDomain: 'khaledshahien-shopping.firebaseapp.com',
+    storageBucket: 'khaledshahien-shopping.firebasestorage.app',
   );
 }

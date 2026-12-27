@@ -1,43 +1,26 @@
 {
   "project_info": {
-    "project_number": "867127803675",
-    "project_id": "nti-grad-project",
-    "storage_bucket": "nti-grad-project.firebasestorage.app"
+    "project_number": "1043621605690",
+    "project_id": "khaledshahien-shopping",
+    "storage_bucket": "khaledshahien-shopping.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:867127803675:android:9567903b5e7a36dcd09dbe",
+        "mobilesdk_app_id": "1:1043621605690:android:20da94dbbcdf620a1ca003",
         "android_client_info": {
           "package_name": "com.example.shopping_app"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "867127803675-cdksm1oog0f07q9itf6fjhv12v88pn2g.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDfs7YVemqLboiJQoOUOXF35BkpgLwU-mI"
+          "current_key": "AIzaSyARjK3Iz-GYiR4XgG71Cw_AyUFnY7mMj4o"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "867127803675-cdksm1oog0f07q9itf6fjhv12v88pn2g.apps.googleusercontent.com",
-              "client_type": 3
-            },
-            {
-              "client_id": "867127803675-mo18n60eisg92i476im1f00ro6ofg1n1.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.example.projectNtiApp"
-              }
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

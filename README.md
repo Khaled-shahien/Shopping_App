@@ -125,23 +125,31 @@ password of six or more characters can sign in:
 flutter run -t tool/demo_main.dart
 ```
 
-To use a separate Firebase project, enable email sign-in and Firestore in it,
-then run:
+To use a Firebase project of your own, create it with a Firestore database, then
+connect the app and turn on email sign-in and the security rules:
 
 ```bash
-flutterfire configure
+flutterfire configure --project=<your-project>
+firebase deploy --only auth,firestore:rules --project <your-project>
 ```
+
+The shop stays empty until the `products` collection has documents with the
+fields listed above. Add them in the Firebase console, because the rules let no
+app write there.
 
 ### Security
 
-- Firebase client keys identify the project and are not secrets, but they should
-  be restricted to this app in the Google Cloud console.
+- Firebase client keys identify the project and are not secrets. The keys of this
+  project work with Firebase services only. Before a store release, also
+  restrict the Android key to the package name and the signing certificate.
+- Sign-in does not tell strangers whether an email address has an account.
 - [`firestore.rules`](firestore.rules) lets people read and write only their own
   `users` document, never accepts a password there, and makes products
-  read-only. The rules protect a project only after they are deployed to it:
+  read-only. A change here protects nobody until it is deployed. `.firebaserc`
+  names the project of this app, so its owner needs no project name:
 
   ```bash
-  firebase deploy --only firestore:rules --project <your-project>
+  firebase deploy --only firestore:rules
   ```
 
 ## Testing
