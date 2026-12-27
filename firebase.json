@@ -2,6 +2,11 @@
   "firestore": {
     "rules": "firestore.rules"
   },
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
+  },
   "emulators": {
     "auth": {
       "port": 9099
@@ -18,16 +23,20 @@
     "platforms": {
       "android": {
         "default": {
-          "projectId": "nti-grad-project",
-          "appId": "1:867127803675:android:9567903b5e7a36dcd09dbe",
+          "projectId": "khaledshahien-shopping",
+          "appId": "1:1043621605690:android:20da94dbbcdf620a1ca003",
           "fileOutput": "android/app/google-services.json"
         }
       },
       "dart": {
         "lib/firebase_options.dart": {
-          "projectId": "nti-grad-project",
+          "projectId": "khaledshahien-shopping",
           "configurations": {
-            "android": "1:867127803675:android:9567903b5e7a36dcd09dbe"
+            "web": "1:1043621605690:web:b23de4134a8b16ea1ca003",
+            "android": "1:1043621605690:android:20da94dbbcdf620a1ca003",
+            "ios": "1:1043621605690:ios:cb27b9915f8f6e451ca003",
+            "macos": "1:1043621605690:ios:cb27b9915f8f6e451ca003",
+            "windows": "1:1043621605690:web:c5c1092589987a171ca003"
           }
         }
       }
